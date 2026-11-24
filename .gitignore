@@ -18,3 +18,6 @@ __pycache__/
 
 # Worktrees the agent harness creates
 /.claude/worktrees/
+
+# Use-case datasets (OISST, SDRBench)
+/usecases/data/

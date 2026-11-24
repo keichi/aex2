@@ -1,0 +1,95 @@
+"""Use case 2 through AEX2: extract an isosurface from only the blocks that contain it.
+
+For each field: fetch the precomputed min/max table, pick the blocks whose range holds
+the isovalue, gather them with their +1 overlap, run marching cubes per block. Then move
+the isovalue and fetch only the newly picked blocks, with the result cache holding the
+rest. Baseline: download the whole field and run marching cubes once.
+
+Usage: python usecases/sdrbench/isosurface_aex.py [host:port] [label]
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import aex
+import numpy as np
+from skimage.measure import marching_cubes
+
+URL = sys.argv[1] if len(sys.argv) > 1 else "192.168.100.207:50291"
+LABEL = sys.argv[2] if len(sys.argv) > 2 else "native"
+BLOCKS = [8, 16, 32]
+# Two isovalues per field: the second is the "moved" one. Nyx and Isabel take value
+# quantiles; Miranda sits on plateaus at 1 and 3, so its interface values.
+ISOS = {"nyx-logrho": (0.99, 0.98), "isabel-QVAPOR": (0.99, 0.98), "miranda-density": (2.0, 2.5)}
+
+
+def writable(a):
+    # AEX2 hands out read-only results; skimage's Cython wants a writable buffer
+    # though it only reads. The arrays own their memory, so the flag can be lifted.
+    a.flags.writeable = True
+    return a
+
+
+def surface(arr, table, b, iso, fetched):
+    """Triangles of the iso surface from the picked blocks; fills `fetched` as a set of origins."""
+    lo, hi = table[..., 0], table[..., 1]
+    picked = [tuple(int(v) * b for v in idx) for idx in np.argwhere((lo <= iso) & (hi >= iso))]
+    keys = [tuple(slice(o, o + b + 1) for o in org) for org in picked]
+    new = sum(org not in fetched for org in picked)
+    fetched.update(picked)
+    t = time.perf_counter()
+    blocks = arr.gather(keys)
+    t_fetch = time.perf_counter() - t
+    tris = 0
+    for blk in blocks:
+        # Flat blocks that only touch the value at one corner have no full cell.
+        if min(blk.shape) >= 2 and blk.min() <= iso <= blk.max():
+            try:
+                _, f, _, _ = marching_cubes(writable(blk), iso)
+                tris += len(f)
+            except (ValueError, RuntimeError):
+                pass
+    return dict(picked=len(picked), new=new, fetch_s=t_fetch,
+                total_s=time.perf_counter() - t, tris=tris,
+                bytes=sum(k.nbytes for k in blocks))
+
+
+rows = []
+for name, (q1, q2) in ISOS.items():
+    # The isovalues come from the full field; a user would pick them from a histogram.
+    with aex.Client(URL) as c:
+        arr = c.open(f"sdrbench/{name}.npy")["array"]
+        t = time.perf_counter()
+        whole = writable(arr[...])
+        t_dl = time.perf_counter() - t
+        isos = [q1, q2] if name == "miranda-density" else [float(np.quantile(whole, q)) for q in (q1, q2)]
+        t = time.perf_counter()
+        _, f, _, _ = marching_cubes(whole, isos[0])
+        rows.append(dict(field=name, block=None, iso=isos[0], step="whole", fetch_s=t_dl,
+                         total_s=t_dl + time.perf_counter() - t, tris=len(f), bytes=whole.nbytes,
+                         label=LABEL))
+        print(name, "whole", f"{t_dl:.2f}s fetch", len(f), "tris", flush=True)
+        del whole
+    for b in BLOCKS:
+        # A fresh client per block size, so the cache starts empty.
+        with aex.Client(URL, cache_bytes=4 << 30) as c:
+            arr = c.open(f"sdrbench/{name}.npy")["array"]
+            t = time.perf_counter()
+            table = c.open(f"sdrbench/{name}-minmax-b{b}.npy")["array"][...]
+            t_table = time.perf_counter() - t
+            fetched = set()
+            for step, iso in (("first", isos[0]), ("moved", isos[1])):
+                r = surface(arr, table, b, iso, fetched)
+                r.update(field=name, block=b, iso=iso, step=step, table_s=t_table, label=LABEL)
+                rows.append(r)
+                print(name, f"b={b:2d} {step:5s} picked={r['picked']:6d} new={r['new']:6d} "
+                      f"bytes={r['bytes'] / 2**20:.1f}MiB fetch={r['fetch_s']:.2f}s "
+                      f"total={r['total_s']:.2f}s tris={r['tris']}", flush=True)
+
+# On the VMs results go outside the repository copy, which sync.sh --delete rewrites.
+out = Path(os.environ.get("USECASE_RESULTS", Path(__file__).resolve().parent / "results"))
+out.mkdir(parents=True, exist_ok=True)
+(out / f"isosurface_aex-{LABEL}.json").write_text(json.dumps(rows, indent=1))

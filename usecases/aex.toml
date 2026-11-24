@@ -1,0 +1,8 @@
+# Server for the use cases on aex2-eval1. Transfer settings stay at their defaults;
+# the ports differ from benchmarks/mdx2/aex.toml so both can run at once.
+[server]
+control_addr = "0.0.0.0:50291"
+data_addr = "0.0.0.0:50292"
+
+[server.paths]
+roots = ["/mnt/data/usecases"]

@@ -1,0 +1,49 @@
+{
+ "shape": [
+  16071,
+  720,
+  1440
+ ],
+ "gib": 62.07232475280762,
+ "oni_peaks": {
+  "2015-12": 2.61,
+  "1997-12": 2.16,
+  "1983-01": 2.14,
+  "2023-12": 1.91,
+  "1992-01": 1.64
+ },
+ "eof_var_frac": [
+  0.407,
+  0.141,
+  0.091,
+  0.037,
+  0.03
+ ],
+ "corr_pc1_nino34": -0.961,
+ "steps": [
+  {
+   "step": "nino34 daily mean",
+   "read_bytes": 514272000,
+   "returned_bytes": 64284,
+   "seconds": 1.434253454208374
+  },
+  {
+   "step": "pacific monthly means",
+   "read_bytes": 6582681600,
+   "returned_bytes": 216268800,
+   "seconds": 21.92639183998108
+  },
+  {
+   "step": "climatology + anomalies",
+   "read_bytes": 0,
+   "returned_bytes": 0,
+   "seconds": 0.8539988994598389
+  },
+  {
+   "step": "EOF (SVD)",
+   "read_bytes": 0,
+   "returned_bytes": 0,
+   "seconds": 9.74871301651001
+  }
+ ]
+}
