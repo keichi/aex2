@@ -9,7 +9,7 @@
 
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use aex_core::{AttrValue, DType, ErrorClass, Index, QualitySpec, Reduced};
 use aex_proto::aex_control_client::AexControlClient;
@@ -628,6 +628,7 @@ impl Client {
         let mut streams = 0;
         let mut chunks = 0;
         let mut wire_bytes = 0;
+        let mut decode = Duration::ZERO;
         while !remote.is_empty() {
             let spec = FetchSpec {
                 credit: self.config.credit,
@@ -654,6 +655,7 @@ impl Client {
                     streams = fetched.streams;
                     retries += fetched.retries;
                     wire_bytes += fetched.wire_bytes;
+                    decode += fetched.decode;
                     break;
                 }
                 Err(e) if e.needs_reprepare() && retries == 0 => {
@@ -692,6 +694,7 @@ impl Client {
         Ok(TransferResult {
             bytes,
             wire_bytes,
+            decode,
             elapsed: started.elapsed(),
             chunks,
             streams,

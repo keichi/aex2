@@ -20,7 +20,7 @@ use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use aex_core::{codec, Codec, ErrorClass};
 use aex_wire::{
@@ -160,14 +160,14 @@ impl DataConn {
     /// Read one data frame into its place in the chunk starting at `offset`.
     /// Raw frames go straight into `dst`, encoded ones through `packed`;
     /// position and codec come from each frame, since a server may split a
-    /// fetch and encode only some frames.
+    /// fetch and encode only some frames. Returns the time spent expanding.
     fn receive_data(
         &mut self,
         header: &FrameHeader,
         request_id: u32,
         offset: u64,
         dst: &mut [u8],
-    ) -> Result<()> {
+    ) -> Result<Duration> {
         if header.request_id != request_id {
             return Err(ClientError::Protocol(format!(
                 "a data frame for transfer {} arrived on a fetch of transfer {request_id}",
@@ -213,15 +213,16 @@ impl DataConn {
         let end = start + header.logical_len as usize;
         if header.codec == Codec::Raw {
             self.stream.read_exact(&mut dst[start..end])?;
-            return Ok(());
+            return Ok(Duration::ZERO);
         }
 
         self.packed.clear();
         self.packed.resize(header.wire_len as usize, 0);
         self.stream.read_exact(&mut self.packed)?;
+        let started = Instant::now();
         codec::decompress_into(header.codec, &self.packed, &mut dst[start..end])
             .map_err(|e| ClientError::Protocol(e.to_string()))?;
-        Ok(())
+        Ok(started.elapsed())
     }
 
     fn receive_error(&mut self, header: &FrameHeader) -> Result<ClientError> {
@@ -266,6 +267,8 @@ pub struct Fetched {
     pub retries: u32,
     /// Payload bytes read, headers excluded.
     pub wire_bytes: u64,
+    /// Expanding encoded frames, summed over the connections.
+    pub decode: Duration,
 }
 
 pub struct DataPool {
@@ -341,6 +344,7 @@ impl DataPool {
                 streams: 0,
                 retries: 0,
                 wire_bytes: 0,
+                decode: Duration::ZERO,
             });
         }
 
@@ -358,6 +362,7 @@ impl DataPool {
             }),
             wake: Condvar::new(),
             wire_bytes: AtomicU64::new(0),
+            decode_nanos: AtomicU64::new(0),
         };
 
         std::thread::scope(|scope| {
@@ -389,6 +394,7 @@ impl DataPool {
             streams: used as u32,
             retries: state.retries,
             wire_bytes: transfer.wire_bytes.load(Ordering::Relaxed),
+            decode: Duration::from_nanos(transfer.decode_nanos.load(Ordering::Relaxed)),
         })
     }
 
@@ -449,6 +455,7 @@ struct Transfer<'a> {
     state: Mutex<State>,
     wake: Condvar,
     wire_bytes: AtomicU64,
+    decode_nanos: AtomicU64,
 }
 
 impl Transfer<'_> {
@@ -609,11 +616,14 @@ impl Transfer<'_> {
                 // the oldest one outstanding.
                 let front = flight.front_mut().expect("a fetch is outstanding");
                 let request_id = self.parts[front.chunk.part].request_id;
-                conn.receive_data(&header, request_id, front.chunk.offset, &mut front.slice)?;
+                let decode =
+                    conn.receive_data(&header, request_id, front.chunk.offset, &mut front.slice)?;
                 // Counted here rather than under the lock: one atomic add a
                 // frame against one lock acquisition a frame.
                 self.wire_bytes
                     .fetch_add(header.wire_len, Ordering::Relaxed);
+                self.decode_nanos
+                    .fetch_add(decode.as_nanos() as u64, Ordering::Relaxed);
                 front.received += header.logical_len;
                 if front.received >= front.chunk.len {
                     flight.pop_front();
@@ -702,3 +712,4 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
+

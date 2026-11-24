@@ -129,6 +129,9 @@ pub struct TransferResult {
     /// Payload bytes actually read off the data plane. Equal to `bytes` for a
     /// lossless transfer, less for an encoded one, and 0 for an inline one.
     pub wire_bytes: u64,
+    /// Expanding encoded frames, summed over the connections, so it can
+    /// exceed `elapsed`.
+    pub decode: Duration,
     pub elapsed: Duration,
     /// 0 for a transfer answered inline.
     pub chunks: u32,
@@ -375,6 +378,7 @@ mod tests {
         let result = TransferResult {
             bytes: 1024 * 1024,
             wire_bytes: 1024 * 1024,
+            decode: Duration::ZERO,
             elapsed: Duration::from_millis(500),
             chunks: 1,
             streams: 1,
@@ -396,6 +400,7 @@ mod tests {
         let transfer = TransferResult {
             bytes: 1024 * 1024,
             wire_bytes: 512 * 1024,
+            decode: Duration::ZERO,
             elapsed: Duration::from_millis(250),
             chunks: 3,
             streams: 2,

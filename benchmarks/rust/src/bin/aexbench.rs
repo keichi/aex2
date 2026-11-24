@@ -135,6 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut wire_bytes = 0;
     let mut ratio = 0.0;
+    let mut decode = 0.0;
     let mut runs = Vec::with_capacity(cli.reps);
     for _ in 0..cli.reps {
         // Prepare is timed too, to stay comparable with the numbers in docs/.
@@ -169,6 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(result.retries, 0, "a fetch had to be retried");
         wire_bytes = result.wire_bytes;
         ratio = result.compression_ratio();
+        decode = result.decode.as_secs_f64();
         runs.push(Run {
             bytes: result.bytes,
             elapsed,
@@ -225,7 +227,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if cli.abs_error > 0.0 {
         // Only when compressed, so exact sweeps keep their output format.
         println!(
-            "  codec={:?} abs_error={} compressed {ratio:.2}x ({} -> {wire_bytes} bytes on the wire)",
+            "  codec={:?} abs_error={} compressed {ratio:.2}x ({} -> {wire_bytes} bytes on the wire) decode={decode:.3}s",
             cli.codec, cli.abs_error, cli.bytes
         );
     }

@@ -51,6 +51,20 @@ enum Disposition {
     Close,
 }
 
+/// Where a connection's time went, logged when it closes so a sweep can split
+/// a transfer into storage, codec and network. Writing blocks while the socket
+/// buffer is full, so `write` is the network as this end sees it.
+#[derive(Default)]
+struct Spent {
+    /// Blocked on the client for the next frame.
+    wait: Duration,
+    read: Duration,
+    encode: Duration,
+    write: Duration,
+    logical: u64,
+    wire: u64,
+}
+
 /// A data plane that has its socket and is ready to serve.
 pub struct DataPlane {
     listener: TcpListener,
@@ -198,10 +212,20 @@ fn serve_connection(mut stream: TcpStream, peer: SocketAddr, context: Arc<Contex
     let session_id = *session.id();
     tracing::debug!(%peer, session = %hex(&session_id), "data connection accepted");
 
-    let result = serve_frames(&mut stream, &session_id, &context);
+    let mut spent = Spent::default();
+    let result = serve_frames(&mut stream, &session_id, &context, &mut spent);
     session.close_data_conn();
     match result {
-        Ok(()) => tracing::debug!(%peer, "data connection closed"),
+        Ok(()) => tracing::debug!(
+            %peer,
+            wait_s = spent.wait.as_secs_f64(),
+            read_s = spent.read.as_secs_f64(),
+            encode_s = spent.encode.as_secs_f64(),
+            write_s = spent.write.as_secs_f64(),
+            logical = spent.logical,
+            wire = spent.wire,
+            "data connection closed"
+        ),
         Err(e) => tracing::info!(%peer, "data connection ended: {e}"),
     }
 }
@@ -313,7 +337,12 @@ fn check_hello(bytes: &[u8; HELLO_LEN], context: &Context) -> Result<Arc<Session
 }
 
 /// Serve fetches until the peer hangs up, goes quiet or breaks the protocol.
-fn serve_frames(stream: &mut TcpStream, session: &SessionId, context: &Context) -> Result<()> {
+fn serve_frames(
+    stream: &mut TcpStream,
+    session: &SessionId,
+    context: &Context,
+    spent: &mut Spent,
+) -> Result<()> {
     let idle = Duration::from_secs(context.config.limits.data_conn_idle_timeout_sec);
     // The buffer is allocated here and reused for the life of the connection,
     // so a transfer in progress allocates nothing.
@@ -324,7 +353,10 @@ fn serve_frames(stream: &mut TcpStream, session: &SessionId, context: &Context) 
 
     loop {
         let mut bytes = [0u8; HEADER_LEN];
-        if !read_full(stream, &mut bytes, &context.stop, idle)? {
+        let waited = Instant::now();
+        let more = read_full(stream, &mut bytes, &context.stop, idle)?;
+        spent.wait += waited.elapsed();
+        if !more {
             return Ok(());
         }
         let header = match FrameHeader::decode(&bytes) {
@@ -337,7 +369,15 @@ fn serve_frames(stream: &mut TcpStream, session: &SessionId, context: &Context) 
 
         context.sessions.touch(session);
 
-        match handle_frame(stream, &header, session, context, &mut reader, &mut packed)? {
+        match handle_frame(
+            stream,
+            &header,
+            session,
+            context,
+            &mut reader,
+            &mut packed,
+            spent,
+        )? {
             Disposition::Continue => {}
             Disposition::Close => return Ok(()),
         }
@@ -351,9 +391,10 @@ fn handle_frame(
     context: &Context,
     reader: &mut FetchReader,
     packed: &mut Vec<u8>,
+    spent: &mut Spent,
 ) -> Result<Disposition> {
     match header.frame_type {
-        FrameType::Fetch => handle_fetch(stream, header, session, context, reader, packed),
+        FrameType::Fetch => handle_fetch(stream, header, session, context, reader, packed, spent),
         FrameType::Ping => {
             write_frame(stream, &FrameHeader::bare(FrameType::Pong), &[])?;
             Ok(Disposition::Continue)
@@ -378,6 +419,7 @@ fn handle_fetch(
     context: &Context,
     reader: &mut FetchReader,
     packed: &mut Vec<u8>,
+    spent: &mut Spent,
 ) -> Result<Disposition> {
     if header.wire_len != TICKET_LEN as u64 {
         let e = ServerError::Protocol(format!(
@@ -446,6 +488,9 @@ fn handle_fetch(
         return Ok(Disposition::Continue);
     }
 
+    // Reading is whatever of serving is not encoding or writing.
+    let started = Instant::now();
+    let sent_before = spent.encode + spent.write;
     let served = reader.serve(
         &entry,
         header.offset,
@@ -458,6 +503,7 @@ fn handle_fetch(
                 offset,
                 bytes,
                 packed,
+                spent,
             )?;
             // A large fetch off a cold cache takes a while, and the plan must not
             // expire out from under the reply it is still sending.
@@ -465,6 +511,9 @@ fn handle_fetch(
             Ok::<_, ServerError>(())
         },
     )?;
+    spent.read += started
+        .elapsed()
+        .saturating_sub(spent.encode + spent.write - sent_before);
     if let Err(e) = served {
         // Whatever went out before this stands; the client abandons the fetch
         // on the error and asks for the same range again, which is always safe
@@ -487,11 +536,16 @@ fn send_piece(
     offset: u64,
     bytes: &[u8],
     packed: &mut Vec<u8>,
+    spent: &mut Spent,
 ) -> Result<()> {
     let len = bytes.len() as u64;
+    spent.logical += len;
     if let Some(spec) = layout.block(offset, len)? {
         let codec = layout.quality.codec();
-        if codec::compress(codec, &spec, bytes, packed)? {
+        let started = Instant::now();
+        let shrank = codec::compress(codec, &spec, bytes, packed)?;
+        spent.encode += started.elapsed();
+        if shrank {
             let frame = FrameHeader::data_encoded(
                 request_id,
                 offset,
@@ -500,11 +554,17 @@ fn send_piece(
                 packed.len() as u64,
                 len,
             );
+            let started = Instant::now();
             write_frame(stream, &frame, packed)?;
+            spent.write += started.elapsed();
+            spent.wire += packed.len() as u64;
             return Ok(());
         }
     }
+    let started = Instant::now();
     write_frame(stream, &FrameHeader::data(request_id, offset, len), bytes)?;
+    spent.write += started.elapsed();
+    spent.wire += len;
     Ok(())
 }
 
