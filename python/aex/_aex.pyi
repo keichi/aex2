@@ -58,6 +58,14 @@ class Client:
         function: str,
         kwargs: dict[str, Any],
     ) -> tuple[str, list[int], bytes]: ...
+    def apply_functions(
+        self,
+        handle: int,
+        name: str,
+        keys: list[tuple[Any, ...]],
+        function: str,
+        kwargs: dict[str, Any],
+    ) -> list[tuple[str, list[int], bytes] | BaseException]: ...
     def stats(self) -> dict[str, Any]: ...
     def prepare_many(
         self, handle: int, name: str, keys: list[tuple[Any, ...]]

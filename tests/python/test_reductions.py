@@ -234,6 +234,7 @@ def test_a_view_forbids_what_needs_the_whole_array(arrays):
         lambda: view.gather([0]),
         lambda: view.read_into(np.empty(0)),
         lambda: view.at(dtype="f4"),
+        lambda: view.reduce_many(np.sum, [0]),
     ):
         with pytest.raises(TypeError):
             call()
@@ -248,3 +249,58 @@ def test_indexing_a_view_follows_the_fallback_policy(arrays):
             proxy.view[1:4][0]
     finally:
         aex.set_fallback_policy("warn")
+
+
+KEYS = [
+    np.s_[0:3],
+    np.s_[1],
+    np.s_[:, ::2, [0, 3]],
+    np.s_[..., None, 2],
+    np.s_[4:4],
+    np.s_[2:5, 1:3],
+]
+
+
+@pytest.mark.parametrize("func", [np.sum, np.max, np.argmin, np.mean, np.nanmin, np.var])
+@pytest.mark.parametrize("axis", [None, 0, -1])
+def test_reduce_many_matches_numpy(arrays, func, axis):
+    data, proxy = arrays["reduce-f8-nan"]
+    expected = [outcome(func, data[key], axis=axis) for key in KEYS]
+    if any(isinstance(e, Exception) for e in expected):
+        # One bad key fails the call, as it would fail the loop it stands for.
+        with pytest.raises((ValueError, IndexError)):
+            proxy.reduce_many(func, KEYS, axis=axis)
+        return
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        got = proxy.reduce_many(func, KEYS, axis=axis)
+    assert len(got) == len(KEYS)
+    for e, g in zip(expected, got, strict=True):
+        check(e, g)
+
+
+def test_reduce_many_spans_batches(arrays):
+    data, proxy = arrays["reduce-i8"]
+    # Past one batch of selections, each a single element.
+    keys = [np.unravel_index(i % data.size, data.shape) for i in range(5000)]
+    got = proxy.reduce_many(np.max, keys)
+    assert got == [data[k] for k in keys]
+    assert proxy.reduce_many(np.max, []) == []
+
+
+def test_reduce_many_refuses_what_the_server_cannot_do(arrays):
+    _, proxy = arrays["reduce-f8"]
+    with pytest.raises(ValueError):
+        proxy.reduce_many(np.median, [np.s_[0:2]])
+    with pytest.raises(ValueError):
+        # An argument only numpy takes.
+        proxy.reduce_many(np.sum, [np.s_[0:2]], dtype="f4")
+    # Out of range is caught where the views are made, as for arr.view[99].
+    with pytest.raises(ValueError):
+        proxy.reduce_many(np.sum, [np.s_[0:2], np.s_[99]])
+
+
+def test_reduce_many_warns_as_numpy(arrays):
+    _, proxy = arrays["reduce-f8-nan"]
+    with pytest.warns(RuntimeWarning, match="empty slice"):
+        proxy.reduce_many(np.mean, [np.s_[0:2], np.s_[0:0]])

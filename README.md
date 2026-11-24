@@ -81,6 +81,7 @@ with aex.Client("127.0.0.1:50051") as client:
     arr[arr[:, 0] > 0]                        # boolean mask
     np.mean(arr, axis=0)                      # computed on the server, only the result comes back
     np.max(arr.view[10:90], axis=1)           # a selection can be reduced without transferring it
+    arr.reduce_many(np.max, [np.s_[0:9], np.s_[8:17]])   # one reduction over many selections, one round trip
 
     arr.read_into(buf, np.s_[0:1000])         # into an already allocated buffer
     a, b = arr.gather([np.s_[0:10], np.s_[90:100]])   # one round trip for both

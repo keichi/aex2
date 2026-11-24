@@ -7,6 +7,7 @@
 //! through protobuf or through a copy of this client's making — which is why
 //! [`Client::read_selection_into`] takes the buffer rather than returning one.
 
+use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -15,11 +16,11 @@ use aex_core::{AttrValue, DType, ErrorClass, Index, QualitySpec, Reduced};
 use aex_proto::aex_control_client::AexControlClient;
 use aex_proto::convert::{check_fancy_limit, indices_to_proto, quality_to_proto};
 use aex_proto::function_argument::Value;
-use aex_proto::transfer_plan_or_error;
+use aex_proto::{apply_function_reply_or_error, transfer_plan_or_error};
 use aex_proto::{
-    ApplyFunctionRequest, CloseFileRequest, ConnectRequest, DisconnectRequest, FunctionArgument,
-    GetItemRequest, IntTuple, ListChildrenRequest, OpenFileRequest, PrepareSelectionRequest,
-    PrepareSelectionsRequest,
+    ApplyFunctionReply, ApplyFunctionRequest, ApplyFunctionsRequest, CloseFileRequest,
+    ConnectRequest, DisconnectRequest, FunctionArgument, GetItemRequest, IndexList, IntTuple,
+    ListChildrenRequest, OpenFileRequest, PrepareSelectionRequest, PrepareSelectionsRequest,
 };
 use tokio::runtime::Runtime;
 use tonic::transport::{Channel, Endpoint};
@@ -528,29 +529,84 @@ impl Client {
             handle: selection.handle.0,
             name: selection.name.to_string(),
             function_name: function.to_string(),
-            kwargs: kwargs
-                .iter()
-                .map(|(name, value)| (name.to_string(), value.to_proto()))
-                .collect(),
+            kwargs: kwargs_to_proto(kwargs),
             indices: indices_to_proto(selection.indices),
         };
         let reply =
             self.call(|mut control| async move { control.apply_function(request).await })?;
+        reduced_from_proto(reply)
+    }
 
-        let dtype =
-            DType::from_i32(reply.dtype).map_err(|e| ClientError::Protocol(e.to_string()))?;
-        let shape = shape_from_proto(&reply.shape)?;
-        if reply.data.len() as u64 != nbytes(&shape, dtype) {
-            return Err(ClientError::Protocol(format!(
-                "a {dtype} result of shape {shape:?} came back as {} bytes",
-                reply.data.len()
-            )));
+    /// [`Client::apply_function`] over many selections of one dataset, in one
+    /// round trip.
+    ///
+    /// Each comes back as its result or its own error. A batch whose results
+    /// would overflow one reply has its tail refused, and is the caller's to
+    /// split.
+    pub fn apply_functions(
+        &self,
+        selections: &[Selection<'_>],
+        function: &str,
+        kwargs: &[(&str, FunctionArg)],
+    ) -> Result<Vec<Result<Reduced>>> {
+        let Some(first) = selections.first() else {
+            return Ok(Vec::new());
+        };
+        if selections
+            .iter()
+            .any(|s| s.handle != first.handle || s.name != first.name)
+        {
+            return Err(ClientError::BadRequest(
+                "apply_functions reduces selections of one dataset".to_string(),
+            ));
         }
-        Ok(Reduced {
-            dtype,
-            shape,
-            data: reply.data,
-        })
+        let mut results: Vec<Option<Result<Reduced>>> = Vec::with_capacity(selections.len());
+        let mut lists = Vec::new();
+        for selection in selections {
+            match check_fancy_limit(selection.indices, self.session.max_fancy_indices) {
+                Ok(()) => {
+                    results.push(None);
+                    lists.push(IndexList {
+                        indices: indices_to_proto(selection.indices),
+                    });
+                }
+                Err(e) => results.push(Some(Err(ClientError::BadRequest(e.to_string())))),
+            }
+        }
+
+        let request = ApplyFunctionsRequest {
+            session_id: self.session.id.clone(),
+            handle: first.handle.0,
+            name: first.name.to_string(),
+            function_name: function.to_string(),
+            kwargs: kwargs_to_proto(kwargs),
+            selections: lists,
+        };
+        let reply =
+            self.call(|mut control| async move { control.apply_functions(request).await })?;
+
+        let mut replies = reply.results.into_iter();
+        results
+            .into_iter()
+            .map(|result| match result {
+                Some(local) => Ok(local),
+                None => match replies.next().and_then(|r| r.result) {
+                    Some(apply_function_reply_or_error::Result::Reply(reply)) => {
+                        Ok(reduced_from_proto(reply))
+                    }
+                    Some(apply_function_reply_or_error::Result::Error(e)) => {
+                        Ok(Err(ClientError::Data {
+                            class: ErrorClass::from_u8(u8::try_from(e.klass).unwrap_or(u8::MAX)),
+                            message: e.message,
+                        }))
+                    }
+                    None => Err(ClientError::Protocol(format!(
+                        "asked for {} reductions and got fewer back",
+                        selections.len()
+                    ))),
+                },
+            })
+            .collect()
     }
 
     /// Fill `dst` (exactly `plan.total_bytes` long) from a plan. A plan evicted
@@ -893,6 +949,29 @@ fn strip_brackets(host: &str) -> &str {
         .and_then(|h| h.strip_suffix(']'))
         .filter(|h| h.parse::<IpAddr>().is_ok())
         .unwrap_or(host)
+}
+
+fn kwargs_to_proto(kwargs: &[(&str, FunctionArg)]) -> HashMap<String, FunctionArgument> {
+    kwargs
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_proto()))
+        .collect()
+}
+
+fn reduced_from_proto(reply: ApplyFunctionReply) -> Result<Reduced> {
+    let dtype = DType::from_i32(reply.dtype).map_err(|e| ClientError::Protocol(e.to_string()))?;
+    let shape = shape_from_proto(&reply.shape)?;
+    if reply.data.len() as u64 != nbytes(&shape, dtype) {
+        return Err(ClientError::Protocol(format!(
+            "a {dtype} result of shape {shape:?} came back as {} bytes",
+            reply.data.len()
+        )));
+    }
+    Ok(Reduced {
+        dtype,
+        shape,
+        data: reply.data,
+    })
 }
 
 #[cfg(test)]

@@ -31,6 +31,10 @@ service AexControl {
 
     // Reductions produce a handful of bytes, so the result is returned inline.
     rpc ApplyFunction(ApplyFunctionRequest) returns (ApplyFunctionReply);
+    // One reduction over many selections of one dataset in one round trip: a
+    // min/max per block, a mean per month. One per call would pay a round trip
+    // for each of thousands of scalars.
+    rpc ApplyFunctions(ApplyFunctionsRequest) returns (ApplyFunctionsReply);
 }
 
 message ConnectRequest {
@@ -257,4 +261,26 @@ message ApplyFunctionReply {
     repeated int64 shape = 2;
     bytes data = 3;  // Set when the result fits the inline limit
     reserved 4;      // plan, for results that do not; never sent
+}
+
+message IndexList { repeated Index indices = 1; }
+
+message ApplyFunctionsRequest {
+    bytes  session_id = 1;
+    uint64 handle     = 2;
+    string name       = 3;
+    string function_name = 4;
+    map<string, FunctionArgument> kwargs = 5;
+    repeated IndexList selections = 6;
+}
+
+// Same order and length as the selections. As with TransferPlanList, one
+// selection out of range must not fail the others.
+message ApplyFunctionsReply { repeated ApplyFunctionReplyOrError results = 1; }
+
+message ApplyFunctionReplyOrError {
+    oneof result {
+        ApplyFunctionReply reply = 1;
+        PlanError          error = 2;
+    }
 }

@@ -368,6 +368,49 @@ impl Client {
         ))
     }
 
+    /// `apply_function` over many selections of one dataset, in one round
+    /// trip. Each element is `(descr, shape, bytes)` or the exception it
+    /// failed with.
+    fn apply_functions<'py>(
+        &self,
+        py: Python<'py>,
+        handle: u64,
+        name: String,
+        keys: Vec<Bound<'py, PyTuple>>,
+        function: String,
+        kwargs: &Bound<'_, PyDict>,
+    ) -> PyResult<Vec<Bound<'py, PyAny>>> {
+        let indices = keys
+            .iter()
+            .map(indices_from_py)
+            .collect::<PyResult<Vec<_>>>()?;
+        let kwargs = kwargs
+            .iter()
+            .map(|(k, v)| Ok((k.extract::<String>()?, function_arg(&v)?)))
+            .collect::<PyResult<Vec<_>>>()?;
+        let handle = FileHandle::from_u64(handle);
+        let results = self.call(py, |c| {
+            let kwargs: Vec<_> = kwargs
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.clone()))
+                .collect();
+            c.apply_functions(&selections(handle, &name, &indices), &function, &kwargs)
+        })?;
+        results
+            .into_iter()
+            .map(|result| match result {
+                Ok(reduced) => Ok((
+                    reduced.dtype.descr(),
+                    reduced.shape,
+                    PyBytes::new(py, &reduced.data),
+                )
+                    .into_pyobject(py)?
+                    .into_any()),
+                Err(e) => Ok(to_py(e).into_value(py).into_bound(py).into_any()),
+            })
+            .collect()
+    }
+
     /// Totals over every transfer, for benchmarks and tuning.
     fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let stats = self.get()?.stats();

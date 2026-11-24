@@ -13,12 +13,13 @@ use aex_core::{
 use aex_proto::aex_control_server::AexControl;
 use aex_proto::convert::{indices_from_proto, quality_from_proto, quality_to_proto};
 use aex_proto::function_argument::Value;
-use aex_proto::transfer_plan_or_error;
+use aex_proto::{apply_function_reply_or_error, transfer_plan_or_error};
 use aex_proto::{
-    ApplyFunctionReply, ApplyFunctionRequest, CloseFileReply, CloseFileRequest, ConnectReply,
-    ConnectRequest, DataEndpoint, Dataset, DisconnectReply, DisconnectRequest, FunctionArgument,
-    GetItemRequest, Group, ItemList, ListChildrenRequest, OpenFileReply, OpenFileRequest,
-    PlanError, PrepareSelectionRequest, PrepareSelectionsRequest, TransferPlan, TransferPlanList,
+    ApplyFunctionReply, ApplyFunctionReplyOrError, ApplyFunctionRequest, ApplyFunctionsReply,
+    ApplyFunctionsRequest, CloseFileReply, CloseFileRequest, ConnectReply, ConnectRequest,
+    DataEndpoint, Dataset, DisconnectReply, DisconnectRequest, FunctionArgument, GetItemRequest,
+    Group, ItemList, ListChildrenRequest, OpenFileReply, OpenFileRequest, PlanError,
+    PrepareSelectionRequest, PrepareSelectionsRequest, TransferPlan, TransferPlanList,
     TransferPlanOrError,
 };
 use tonic::{Request, Response, Status};
@@ -58,6 +59,40 @@ pub struct ControlService {
 }
 
 impl ControlService {
+    /// The dataset, function and arguments of a reduction, checked before any
+    /// selection is read.
+    fn reduction(
+        &self,
+        session_id: &[u8],
+        handle: u64,
+        name: &str,
+        function_name: &str,
+        kwargs: &HashMap<String, FunctionArgument>,
+    ) -> Result<(Arc<dyn ArrayDataset>, Function, ReduceArgs)> {
+        let session = self.sessions.get(session_id)?;
+        let file = session.files().get(handle)?;
+        let Item::Dataset(dataset) = file.get_item(name)? else {
+            return Err(ServerError::BadRequest(format!(
+                "{name:?} is a group; only a dataset can be reduced"
+            )));
+        };
+        let function = Function::from_name(function_name).ok_or_else(|| {
+            ServerError::BadRequest(format!(
+                "{function_name:?} is not a function this server computes"
+            ))
+        })?;
+        Ok((dataset, function, reduce_args(kwargs)?))
+    }
+
+    fn reduction_layout(
+        &self,
+        dataset: &dyn ArrayDataset,
+        indices: &[aex_proto::Index],
+    ) -> Result<SelectionLayout> {
+        let indices = indices_from_proto(indices, self.config.limits.max_fancy_indices)?;
+        Ok(dataset.layout(&indices, &aex_core::QualitySpec::exact())?)
+    }
+
     pub fn new(
         sessions: Arc<SessionRegistry>,
         transfers: Arc<TransferRegistry>,
@@ -381,28 +416,14 @@ impl AexControl for ControlService {
         request: Request<ApplyFunctionRequest>,
     ) -> std::result::Result<Response<ApplyFunctionReply>, Status> {
         let request = request.into_inner();
-        let session = self.sessions.get(&request.session_id)?;
-        let file = session.files().get(request.handle)?;
-        let Item::Dataset(dataset) = file.get_item(&request.name).map_err(ServerError::from)?
-        else {
-            return Err(ServerError::BadRequest(format!(
-                "{:?} is a group; only a dataset can be reduced",
-                request.name
-            ))
-            .into());
-        };
-        let function = Function::from_name(&request.function_name).ok_or_else(|| {
-            ServerError::BadRequest(format!(
-                "{:?} is not a function this server computes",
-                request.function_name
-            ))
-        })?;
-        let args = reduce_args(&request.kwargs)?;
-        let indices = indices_from_proto(&request.indices, self.config.limits.max_fancy_indices)
-            .map_err(ServerError::from)?;
-        let layout = dataset
-            .layout(&indices, &aex_core::QualitySpec::exact())
-            .map_err(ServerError::from)?;
+        let (dataset, function, args) = self.reduction(
+            &request.session_id,
+            request.handle,
+            &request.name,
+            &request.function_name,
+            &request.kwargs,
+        )?;
+        let layout = self.reduction_layout(&*dataset, &request.indices)?;
         let limit = self.config.transfer.inline_limit_bytes;
 
         // Reading the whole selection takes a while; keep it off the threads
@@ -413,13 +434,121 @@ impl AexControl for ControlService {
         .await
         .map_err(|e| Status::internal(format!("the reduction did not finish: {e}")))?
         .map_err(ServerError::from)?;
-
-        Ok(Response::new(ApplyFunctionReply {
-            dtype: reduced.dtype.as_i32(),
-            shape: shape_to_proto(&reduced.shape)?,
-            data: reduced.data,
-        }))
+        Ok(Response::new(reduced_to_proto(reduced)?))
     }
+
+    async fn apply_functions(
+        &self,
+        request: Request<ApplyFunctionsRequest>,
+    ) -> std::result::Result<Response<ApplyFunctionsReply>, Status> {
+        let request = request.into_inner();
+        // A dead session, a group or an unknown function fails the call: no
+        // element could succeed.
+        let (dataset, function, args) = self.reduction(
+            &request.session_id,
+            request.handle,
+            &request.name,
+            &request.function_name,
+            &request.kwargs,
+        )?;
+        let layouts: Vec<Result<SelectionLayout>> = request
+            .selections
+            .iter()
+            .map(|s| self.reduction_layout(&*dataset, &s.indices))
+            .collect();
+        let limit = self.config.transfer.inline_limit_bytes;
+        let reduced = tokio::task::spawn_blocking(move || {
+            reduce_all(&*dataset, layouts, function, &args, limit)
+        })
+        .await
+        .map_err(|e| Status::internal(format!("the reductions did not finish: {e}")))?;
+
+        // Half the message limit, as for PrepareSelections. Results past it
+        // fail alone, and the client asks for them again.
+        let budget = self.config.limits.grpc_max_message_bytes as u64 / 2;
+        let mut used = 0u64;
+        let results = reduced
+            .into_iter()
+            .map(|r| {
+                let r = r.and_then(|reduced| {
+                    used += reduced.data.len() as u64;
+                    if used > budget {
+                        return Err(ServerError::BadRequest(format!(
+                            "the results pass {budget} bytes in one reply; ask for the rest again"
+                        )));
+                    }
+                    reduced_to_proto(reduced)
+                });
+                let result = match r {
+                    Ok(reply) => apply_function_reply_or_error::Result::Reply(reply),
+                    Err(e) => apply_function_reply_or_error::Result::Error(PlanError {
+                        klass: e.class() as i32,
+                        message: e.to_string(),
+                    }),
+                };
+                ApplyFunctionReplyOrError {
+                    result: Some(result),
+                }
+            })
+            .collect();
+        Ok(Response::new(ApplyFunctionsReply { results }))
+    }
+}
+
+/// Reduce each layout, the work spread over the cores: a batch is typically
+/// thousands of small blocks, each too small to be worth a task of its own.
+fn reduce_all(
+    dataset: &dyn ArrayDataset,
+    layouts: Vec<Result<SelectionLayout>>,
+    function: Function,
+    args: &ReduceArgs,
+    limit: u64,
+) -> Vec<Result<aex_core::Reduced>> {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(layouts.len())
+        .max(1);
+    let per = layouts.len().div_ceil(threads).max(1);
+    let computed: Vec<Option<Result<aex_core::Reduced>>> = std::thread::scope(|s| {
+        let workers: Vec<_> = layouts
+            .chunks(per)
+            .map(|chunk| {
+                s.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|layout| {
+                            let layout = layout.as_ref().ok()?;
+                            Some(
+                                aex_core::reduce(dataset, layout, function, args, limit)
+                                    .map_err(ServerError::from),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
+            .collect()
+    });
+    layouts
+        .into_iter()
+        .zip(computed)
+        .map(|(layout, reduced)| match (layout, reduced) {
+            (Err(e), _) => Err(e),
+            (Ok(_), Some(r)) => r,
+            (Ok(_), None) => unreachable!("every resolved layout is reduced"),
+        })
+        .collect()
+}
+
+fn reduced_to_proto(reduced: aex_core::Reduced) -> Result<ApplyFunctionReply> {
+    Ok(ApplyFunctionReply {
+        dtype: reduced.dtype.as_i32(),
+        shape: shape_to_proto(&reduced.shape)?,
+        data: reduced.data,
+    })
 }
 
 /// numpy's keyword arguments to a reduction, as far as this server takes them.

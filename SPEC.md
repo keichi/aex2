@@ -617,6 +617,36 @@ v1 は `ApplyFunction` が常に**データセット全体**を読んでから�
 
 `inline_limit` は §8.2 の `inline_limit_bytes` (既定 64 KiB) を共有する。初版で実装する集約関数は結果が小さいものに限るため、`plan` 経路は使われない (フィールドのみ確保)。
 
+**多数の選択への同じ集約 (`ApplyFunctions`)**。1 個のデータセットの N 個の選択に同じ
+関数と引数をかけ、1 往復で N 個の結果を返す。`PrepareSelections` と同じ形で、結果は
+要求と同じ順に並び、範囲外などの失敗はその要素だけのエラーになる。等値曲面の
+ブロックごとの min/max (数万個) や、日別データの月平均 (528 か月) のように、
+小さな集約を大量にかける実ユースケースで、`ApplyFunction` を N 回呼ぶと N 往復かかる
+ため追加した。
+
+```proto
+rpc ApplyFunctions(ApplyFunctionsRequest) returns (ApplyFunctionsReply);
+message IndexList { repeated Index indices = 1; }
+message ApplyFunctionsRequest {
+    bytes session_id = 1; uint64 handle = 2; string name = 3;
+    string function_name = 4; map<string, FunctionArgument> kwargs = 5;
+    repeated IndexList selections = 6;
+}
+message ApplyFunctionsReply { repeated ApplyFunctionReplyOrError results = 1; }
+message ApplyFunctionReplyOrError {
+    oneof result { ApplyFunctionReply reply = 1; PlanError error = 2; }
+}
+```
+
+- 関数は 1 回に 1 つ。min と max が要るなら 2 往復になるが、往復の数は選択の数に
+  よらないので実用上は困らない。関数の組を受けると、要求の形が複雑になるうえ、
+  サーバが同じ選択を関数の数だけ読む
+- サーバは選択をコア数ぶんのスレッドに分けて集約する。1 個は小さく、1 個ずつ
+  タスクにするには軽すぎる
+- 応答の結果の合計は `grpc_max_message_bytes` の半分まで。超えた分の要素は
+  `REQUEST` のエラーで返り、クライアントが分けて頼み直す。Python の
+  `reduce_many` は、件数 (4096) と結果のバイト数 (1 MiB) で先に分けて送る
+
 ### 5.8 実装する集約関数
 
 | 分類 | 関数 |
@@ -1572,6 +1602,9 @@ client.stats()
 # 6. ビュー: 選択を転送せずに保持する
 view = arr.view[10:90]       # ArrayProxy。is_view が True
 np.sum(view, axis=0)         # ApplyFunction に選択を載せて、サーバが 10:90 だけ読む
+
+# 7. 多数の選択に同じ集約を 1 往復で: [np.max(arr[k]) for k in keys] と同じ結果
+hi = arr.reduce_many(np.max, keys)   # ApplyFunctions。サーバで計算できない関数は例外
 ```
 
 第 5.7 節の `ApplyFunction.indices` を使うための綴りである。`np.sum(arr[10:90])` と

@@ -71,6 +71,11 @@ _GATHER_BATCH = 64
 # The server's default inline_limit_bytes, past which it refuses a reduction.
 _INLINE_LIMIT = 64 * 1024
 
+# Selections per reduce_many call, and the result bytes one reply may carry:
+# under half the server's default 4 MiB message, which it keeps for results.
+_REDUCE_BATCH = 4096
+_REDUCE_BATCH_BYTES = 1 << 20
+
 # numpy functions the server computes, by the name it knows them by.
 _SERVER_FUNCTIONS: dict[Callable[..., Any], str] = {
     getattr(np, name): name
@@ -372,6 +377,19 @@ class ArrayProxy:
         self, func: Callable[..., Any], name: str, args: tuple[Any, ...], kwargs: dict[str, Any]
     ) -> Any:
         """Run a reduction on the server, or return _LOCAL if it cannot."""
+        request = self._reduction(func, args, kwargs)
+        if request is _LOCAL:
+            return _LOCAL
+        wire, cells, ddof = request
+        key = self._wire_key(())
+        reply = self._native.apply_function(self.handle, self.name, key, name, wire)
+        # Past _reduced, this method and __array_function__ to the caller.
+        return self._reduced(name, reply, cells, ddof, stacklevel=5)
+
+    def _reduction(
+        self, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> Any:
+        """``(wire kwargs, result cells, ddof)`` for the server, or _LOCAL."""
         try:
             params = dict(inspect.signature(func).bind(*args, **kwargs).arguments)
         except TypeError:
@@ -411,12 +429,64 @@ class ArrayProxy:
         ddof = params.get("ddof", 0)
         if "ddof" in params:
             wire["ddof"] = int(ddof) if isinstance(ddof, (int, np.integer)) else float(ddof)
+        return wire, cells, ddof
 
-        key = self._wire_key(())
-        descr, shape, data = self._native.apply_function(self.handle, self.name, key, name, wire)
+    def _reduced(
+        self,
+        name: str,
+        reply: tuple[str, list[int], bytes],
+        cells: int,
+        ddof: Any,
+        stacklevel: int,
+    ) -> Any:
+        """A server's reduction as numpy would have returned it."""
+        descr, shape, data = reply
         out = np.frombuffer(data, dtype=descr).reshape(shape)
-        _warn_as_numpy(name, out, self.size // cells if cells else 1, ddof)
+        _warn_as_numpy(name, out, self.size // cells if cells else 1, ddof, stacklevel)
         return out[()] if out.ndim == 0 else out.copy()
+
+    def reduce_many(
+        self, func: Callable[..., Any], keys: Sequence[Any], **kwargs: Any
+    ) -> list[Any]:
+        """``[func(arr[key], **kwargs) for key in keys]``, computed on the server.
+
+        One round trip for many selections, where calling ``func`` on each
+        view would cost one apiece: a min and max per block, a mean per month.
+        ``func`` is one of the reductions the server computes; anything it
+        cannot do raises rather than downloading.
+        """
+        self._require_base("reduce_many")
+        name = _SERVER_FUNCTIONS.get(func)
+        if name is None:
+            raise ValueError(f"{getattr(func, '__name__', func)!r} is not computed on the server")
+        views = [self.view[key] for key in keys]
+        requests = [view._reduction(func, (view,), kwargs) for view in views]
+        if any(r is _LOCAL for r in requests):
+            raise ValueError(f"np.{name} with {kwargs} cannot be computed on the server")
+        wire = requests[0][0] if requests else {}
+        results: list[Any] = []
+        start = 0
+        while start < len(views):
+            # Bounded by count and by result bytes, which the server's reply has
+            # to carry in one message.
+            end, nbytes = start, 0
+            while end < len(views) and end - start < _REDUCE_BATCH:
+                # 16 bytes is the widest element a reduction returns (complex128).
+                nbytes += requests[end][1] * 16
+                if nbytes > _REDUCE_BATCH_BYTES and end > start:
+                    break
+                end += 1
+            replies = self._native.apply_functions(
+                self.handle, self.name, [v._wire_key(()) for v in views[start:end]], name, wire
+            )
+            for view, request, reply in zip(
+                views[start:end], requests[start:end], replies, strict=True
+            ):
+                if isinstance(reply, BaseException):
+                    raise reply
+                results.append(view._reduced(name, reply, request[1], request[2], stacklevel=4))
+            start = end
+        return results
 
     def _require_base(self, what: str) -> None:
         if self.is_view:
@@ -457,7 +527,9 @@ class _Viewer:
         )
 
 
-def _warn_as_numpy(name: str, out: npt.NDArray[Any], count: int, ddof: Any) -> None:
+def _warn_as_numpy(
+    name: str, out: npt.NDArray[Any], count: int, ddof: Any, stacklevel: int
+) -> None:
     """Warn where numpy would have, which the server cannot."""
     message = None
     if name in ("mean", "var", "std") and count == 0:
@@ -467,7 +539,7 @@ def _warn_as_numpy(name: str, out: npt.NDArray[Any], count: int, ddof: Any) -> N
     elif name in ("nanmax", "nanmin", "nanmean") and np.isnan(out).any():
         message = "All-NaN slice encountered"
     if message is not None:
-        warnings.warn(message, RuntimeWarning, stacklevel=4)
+        warnings.warn(message, RuntimeWarning, stacklevel=stacklevel)
 
 
 class QualityView:
