@@ -77,9 +77,9 @@ _GATHER_MAX = 4096
 _INLINE_LIMIT = 64 * 1024
 
 # Selections per reduce_many call, and the result bytes one reply may carry:
-# under half the server's default 4 MiB message, which it keeps for results.
+# half the server's default 4 MiB message, which it keeps for results.
 _REDUCE_BATCH = 4096
-_REDUCE_BATCH_BYTES = 1 << 20
+_REDUCE_BATCH_BYTES = 2 << 20
 
 # numpy functions the server computes, by the name it knows them by.
 _SERVER_FUNCTIONS: dict[Callable[..., Any], str] = {
@@ -503,8 +503,7 @@ class ArrayProxy:
             # to carry in one message.
             end, nbytes = start, 0
             while end < len(views) and end - start < _REDUCE_BATCH:
-                # 16 bytes is the widest element a reduction returns (complex128).
-                nbytes += requests[end][1] * 16
+                nbytes += requests[end][1] * specs[views[end].ndim][2]
                 if nbytes > _REDUCE_BATCH_BYTES and end > start:
                     break
                 end += 1

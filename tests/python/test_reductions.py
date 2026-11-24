@@ -288,6 +288,14 @@ def test_reduce_many_spans_batches(arrays):
     assert proxy.reduce_many(np.max, []) == []
 
 
+def test_reduce_many_splits_results_past_one_reply(arrays):
+    data, proxy = arrays["reduce-f8"]
+    # Every element kept: 960 bytes each, 4.8 MB in all, past what one reply carries.
+    got = proxy.reduce_many(np.sum, [np.s_[:]] * 5000, axis=())
+    assert len(got) == 5000
+    np.testing.assert_array_equal(got[-1], np.sum(data, axis=()))
+
+
 def test_reduce_many_refuses_what_the_server_cannot_do(arrays):
     _, proxy = arrays["reduce-f8"]
     with pytest.raises(ValueError):
