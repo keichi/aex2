@@ -12,7 +12,9 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-src = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "oisst")
+src = Path(
+    sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "oisst"
+)
 files = sorted(src.glob("[0-9][0-9][0-9][0-9]/oisst-avhrr-v02r01.*.nc"))
 if not files:
     sys.exit(f"no daily files under {src}")
@@ -22,7 +24,9 @@ with h5py.File(files[0], "r") as f:
     scale = float(f["sst"].attrs["scale_factor"][0])
     fill = int(f["sst"].attrs["_FillValue"][0])
 
-out = np.lib.format.open_memmap(src / "sst.npy", mode="w+", dtype="<f4", shape=(len(files), len(lat), len(lon)))
+out = np.lib.format.open_memmap(
+    src / "sst.npy", mode="w+", dtype="<f4", shape=(len(files), len(lat), len(lon))
+)
 days = np.empty(len(files), dtype="datetime64[D]")
 for i, p in enumerate(files):
     d = p.name.split(".")[1][:8]

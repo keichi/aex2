@@ -12,8 +12,9 @@ import sys
 import time
 from pathlib import Path
 
-import aex
 import numpy as np
+
+import aex
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "192.168.100.207:50291"
 LABEL = sys.argv[2] if len(sys.argv) > 2 else "native"
@@ -34,8 +35,17 @@ with aex.Client(URL) as c:
         t = time.perf_counter()
         for a in arrs:
             a[...]
-        rows.append(dict(field=name, block=None, target=1.0, n_blocks=1, bytes=whole,
-                         seconds=time.perf_counter() - t, label=LABEL))
+        rows.append(
+            dict(
+                field=name,
+                block=None,
+                target=1.0,
+                n_blocks=1,
+                bytes=whole,
+                seconds=time.perf_counter() - t,
+                label=LABEL,
+            )
+        )
         print(name, "whole", f"{rows[-1]['seconds']:.2f}s", flush=True)
         for b in BLOCKS:
             for f in FRACTIONS:
@@ -48,10 +58,23 @@ with aex.Client(URL) as c:
                     a.gather(keys)
                 sec = time.perf_counter() - t
                 nbytes = n * (b + 2 * g) ** 3 * sum(a.dtype.itemsize for a in arrs)
-                rows.append(dict(field=name, block=b, target=f, n_blocks=n, bytes=nbytes,
-                                 seconds=sec, label=LABEL))
-                print(name, f"b={b:2d} f={f:.0e} n={n:6d} {nbytes / whole:.4f} of bytes "
-                      f"{sec:.3f}s ({n / sec:.0f} blocks/s per field)", flush=True)
+                rows.append(
+                    dict(
+                        field=name,
+                        block=b,
+                        target=f,
+                        n_blocks=n,
+                        bytes=nbytes,
+                        seconds=sec,
+                        label=LABEL,
+                    )
+                )
+                print(
+                    name,
+                    f"b={b:2d} f={f:.0e} n={n:6d} {nbytes / whole:.4f} of bytes "
+                    f"{sec:.3f}s ({n / sec:.0f} blocks/s per field)",
+                    flush=True,
+                )
 
 # On the VMs results go outside the repository copy, which sync.sh --delete rewrites.
 out = Path(os.environ.get("USECASE_RESULTS", Path(__file__).resolve().parent / "results"))

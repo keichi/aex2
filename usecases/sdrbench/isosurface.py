@@ -9,9 +9,9 @@
 """
 
 import json
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
 import h5py
 import hdf5plugin
@@ -19,7 +19,11 @@ import numpy as np
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
-D = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).resolve().parents[1] / "data" / "sdrbench")
+D = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else str(Path(__file__).resolve().parents[1] / "data" / "sdrbench")
+)
 FIELDS = {
     "nyx-logrho": ("nyx-logrho.f32", (512, 512, 512), "<f4"),
     "miranda-density": ("miranda-density.d64", (256, 384, 384), "<f8"),
@@ -86,7 +90,7 @@ if __name__ == "__main__":
         a = load(name)
         rng_ = float(a.max() - a.min())
         isos = FIXED.get(name) or [float(np.quantile(a, q)) for q in QUANTILES]
-        for q, iso in zip(QUANTILES, isos):
+        for q, iso in zip(QUANTILES, isos, strict=True):
             for b in BLOCKS:
                 fr = active_fraction(a, iso, b)
                 res["active"].append(dict(field=name, q=q, iso=iso, block=b, frac=fr))
@@ -104,11 +108,21 @@ if __name__ == "__main__":
                 err = float(np.abs(r.astype(np.float64) - a).max())
                 v, f = surface(r, iso)
                 h, m, w = dist(v0, v)
-                row = dict(field=name, codec=codec, rel=rb, abs=eb, ratio=ratio,
-                           maxerr=err, hausdorff=h, mean=m, within05=w,
-                           tris=len(f), tris0=len(f0))
+                row = dict(
+                    field=name,
+                    codec=codec,
+                    rel=rb,
+                    abs=eb,
+                    ratio=ratio,
+                    maxerr=err,
+                    hausdorff=h,
+                    mean=m,
+                    within05=w,
+                    tris=len(f),
+                    tris0=len(f0),
+                )
                 res["lossy"].append(row)
-                print(row, f"{time.time()-t:.1f}s", flush=True)
+                print(row, f"{time.time() - t:.1f}s", flush=True)
                 if rb == 1e-3:
                     np.save(f"{name}-{codec}.npy", r)
         np.save(f"{name}-iso.npy", np.array([iso, rng_]))

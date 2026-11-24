@@ -6,17 +6,16 @@ to the original surface; and the active blocks of one field."""
 
 import sys
 
+import hdf5plugin  # noqa: E402
 import numpy as np
 import pyvista as pv
+from isosurface import FIELDS, FIXED, QUANTILES, block_minmax, load, roundtrip  # noqa: E402
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
-
-from isosurface import FIELDS, FIXED, QUANTILES, block_minmax, load, roundtrip  # noqa: E402
-import hdf5plugin  # noqa: E402
-
 pv.OFF_SCREEN = True
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+
 ERR_CMAP = LinearSegmentedColormap.from_list("err", ["#d9d4c7", "#e8a33d", "#c4271b"])
 REL = 1e-2
 # Crop Nyx so the filaments are big enough to see; the others fit whole.
@@ -35,8 +34,15 @@ def shot(m, path, scalars=None, clim=None, cam=None):
     if scalars is None:
         p.add_mesh(m, color="#c9b48a", smooth_shading=True, specular=0.3)
     else:
-        p.add_mesh(m, scalars=scalars, cmap=ERR_CMAP, clim=clim, smooth_shading=True, specular=0.3,
-                   show_scalar_bar=False)
+        p.add_mesh(
+            m,
+            scalars=scalars,
+            cmap=ERR_CMAP,
+            clim=clim,
+            smooth_shading=True,
+            specular=0.3,
+            show_scalar_bar=False,
+        )
     p.camera_position = cam or "iso"
     p.camera.zoom(1.15)
     p.screenshot(path)
@@ -72,10 +78,13 @@ p = pv.Plotter(window_size=(1200, 700))
 p.set_background("white")
 m0, _ = mesh(a, iso)
 p.add_mesh(m0, color="#4a7fb5", smooth_shading=True, opacity=0.9)
-boxes = pv.MultiBlock([pv.Box(bounds=(x * b, (x + 1) * b, y * b, (y + 1) * b, z * b, (z + 1) * b))
-                       for z, y, x in act]).combine()
+boxes = pv.MultiBlock(
+    [pv.Box(bounds=(x * b, (x + 1) * b, y * b, (y + 1) * b, z * b, (z + 1) * b)) for z, y, x in act]
+).combine()
 p.add_mesh(boxes, style="wireframe", color="#d0632a", line_width=1, opacity=0.5)
-p.add_mesh(pv.Box(bounds=(0, a.shape[2], 0, a.shape[1], 0, a.shape[0])), style="wireframe", color="#555555")
+p.add_mesh(
+    pv.Box(bounds=(0, a.shape[2], 0, a.shape[1], 0, a.shape[0])), style="wireframe", color="#555555"
+)
 p.camera_position = "iso"
 p.camera.elevation = 25
 p.screenshot("isabel-active.png")

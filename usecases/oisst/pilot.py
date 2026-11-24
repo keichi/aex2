@@ -15,7 +15,9 @@ from pathlib import Path
 
 import numpy as np
 
-src = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "oisst")
+src = Path(
+    sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "oisst"
+)
 sst = np.load(src / "sst.npy", mmap_mode="r")
 c = np.load(src / "coords.npz")
 days, lat, lon = c["time"], c["lat"], c["lon"]
@@ -31,8 +33,16 @@ def box(lat0, lat1, lon0, lon1):
 
 
 def step(name, read, returned, t0):
-    log.append(dict(step=name, read_bytes=int(read), returned_bytes=int(returned), seconds=time.time() - t0))
-    print(f"{name}: read {read / 2**30:.2f} GiB, return {returned / 2**20:.3f} MiB, {time.time() - t0:.1f} s", flush=True)
+    log.append(
+        dict(
+            step=name, read_bytes=int(read), returned_bytes=int(returned), seconds=time.time() - t0
+        )
+    )
+    print(
+        f"{name}: read {read / 2**30:.2f} GiB, return {returned / 2**20:.3f} MiB, "
+        f"{time.time() - t0:.1f} s",
+        flush=True,
+    )
 
 
 # Nino3.4: 5S-5N, 170W-120W.
@@ -82,7 +92,8 @@ for m, v in peaks.items():
     if all(abs((np.datetime64(m) - np.datetime64(p)).astype(int)) > 12 for p in top):
         top[m] = v
 summary = dict(
-    shape=list(sst.shape), gib=sst.nbytes / 2**30,
+    shape=list(sst.shape),
+    gib=sst.nbytes / 2**30,
     oni_peaks=dict(list(top.items())[:5]),
     eof_var_frac=[round(float(f), 3) for f in frac[:5]],
     corr_pc1_nino34=round(float(r), 3),

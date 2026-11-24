@@ -43,8 +43,8 @@
 4. 偏差の EOF 解析 (面積で重み付けした SVD)。第 1 モードが ENSO のパターンになる
 
 ```python
-nino = np.mean(sst[:, lat_n34, lon_n34], axis=(1, 2))       # 1: サーバで集約
-clim = np.mean(sst[m::365], axis=0)                          # 間引いた選択の集約
+nino = np.mean(sst[:, lat_n34, lon_n34], axis=(1, 2))  # 1: サーバで集約
+clim = np.mean(sst[m::365], axis=0)  # 間引いた選択の集約
 # 4: 偏差を時刻順に流し込んで IncrementalPCA、または月平均場を SVD
 ```
 
@@ -239,6 +239,7 @@ rsync で持ってくる。リポジトリのコピーの中に書くと、次�
 | `sdrbench/render.py` | ユースケース 2 の図 |
 | `sdrbench/sampling.py` | ユースケース 3 の予備実験 (取った量と推定誤差) |
 | `sdrbench/sampling_aex.py` | ユースケース 3 を AEX2 越しに (ランダムなブロックを gather) |
-| `sdrbench/isosurface_aex.py` | ユースケース 2 を AEX2 越しに (表で選んだブロックを gather) |
-| `sdrbench/blockindex.py` | ユースケース 2 の min/max の表を前もって作る (`reduce_many` 以前の代用) |
+| `sdrbench/isosurface_aex.py` | ユースケース 2 を AEX2 越しに (`reduce_many` で表を作り、選んだブロックを gather) |
+| `oisst/oisst_aex.py` | ユースケース 1 を AEX2 越しに (サーバ集約 / 流し読み / SZ3 の流し読み) |
+| `sweep.sh` | 3 つのユースケースを回線の条件ごとに流す (eval2 で実行) |
 | `aex.toml` | ユースケース用のサーバ設定 (eval1、ポート 50291/50292) |

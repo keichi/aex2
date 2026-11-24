@@ -1,22 +1,25 @@
 """Use case 2 through AEX2: extract an isosurface from only the blocks that contain it.
 
-For each field: fetch the precomputed min/max table, pick the blocks whose range holds
-the isovalue, gather them with their +1 overlap, run marching cubes per block. Then move
-the isovalue and fetch only the newly picked blocks, with the result cache holding the
-rest. Baseline: download the whole field and run marching cubes once.
+For each field: build a min/max table over the blocks with reduce_many (two round trips),
+pick the blocks whose range holds the isovalue, gather them with their +1 overlap, run
+marching cubes per block. Then move the isovalue and fetch only the newly picked blocks,
+with the result cache holding the rest. Baseline: download the whole field and run
+marching cubes once.
 
 Usage: python usecases/sdrbench/isosurface_aex.py [host:port] [label]
 """
 
+import itertools
 import json
 import os
 import sys
 import time
 from pathlib import Path
 
-import aex
 import numpy as np
 from skimage.measure import marching_cubes
+
+import aex
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "192.168.100.207:50291"
 LABEL = sys.argv[2] if len(sys.argv) > 2 else "native"
@@ -31,6 +34,21 @@ def writable(a):
     # though it only reads. The arrays own their memory, so the flag can be lifted.
     a.flags.writeable = True
     return a
+
+
+def minmax_table(arr, b):
+    """(nz, ny, nx, 2) min and max per block, each over the block and one more voxel.
+
+    Marching-cubes cells straddle block faces; a surface between two blocks that
+    each miss the isovalue would be lost without the overlap.
+    """
+    # Cells exist only up to shape - 1, so blocks start below that.
+    n = [-(-(s - 1) // b) for s in arr.shape]
+    origins = itertools.product(*(range(0, k * b, b) for k in n))
+    keys = [tuple(slice(o, o + b + 1) for o in org) for org in origins]
+    lo = np.array(arr.reduce_many(np.min, keys)).reshape(n)
+    hi = np.array(arr.reduce_many(np.max, keys)).reshape(n)
+    return np.stack([lo, hi], axis=-1)
 
 
 def surface(arr, table, b, iso, fetched):
@@ -52,9 +70,14 @@ def surface(arr, table, b, iso, fetched):
                 tris += len(f)
             except (ValueError, RuntimeError):
                 pass
-    return dict(picked=len(picked), new=new, fetch_s=t_fetch,
-                total_s=time.perf_counter() - t, tris=tris,
-                bytes=sum(k.nbytes for k in blocks))
+    return dict(
+        picked=len(picked),
+        new=new,
+        fetch_s=t_fetch,
+        total_s=time.perf_counter() - t,
+        tris=tris,
+        bytes=sum(k.nbytes for k in blocks),
+    )
 
 
 rows = []
@@ -65,12 +88,26 @@ for name, (q1, q2) in ISOS.items():
         t = time.perf_counter()
         whole = writable(arr[...])
         t_dl = time.perf_counter() - t
-        isos = [q1, q2] if name == "miranda-density" else [float(np.quantile(whole, q)) for q in (q1, q2)]
+        isos = (
+            [q1, q2]
+            if name == "miranda-density"
+            else [float(np.quantile(whole, q)) for q in (q1, q2)]
+        )
         t = time.perf_counter()
         _, f, _, _ = marching_cubes(whole, isos[0])
-        rows.append(dict(field=name, block=None, iso=isos[0], step="whole", fetch_s=t_dl,
-                         total_s=t_dl + time.perf_counter() - t, tris=len(f), bytes=whole.nbytes,
-                         label=LABEL))
+        rows.append(
+            dict(
+                field=name,
+                block=None,
+                iso=isos[0],
+                step="whole",
+                fetch_s=t_dl,
+                total_s=t_dl + time.perf_counter() - t,
+                tris=len(f),
+                bytes=whole.nbytes,
+                label=LABEL,
+            )
+        )
         print(name, "whole", f"{t_dl:.2f}s fetch", len(f), "tris", flush=True)
         del whole
     for b in BLOCKS:
@@ -78,16 +115,20 @@ for name, (q1, q2) in ISOS.items():
         with aex.Client(URL, cache_bytes=4 << 30) as c:
             arr = c.open(f"sdrbench/{name}.npy")["array"]
             t = time.perf_counter()
-            table = c.open(f"sdrbench/{name}-minmax-b{b}.npy")["array"][...]
+            table = minmax_table(arr, b)
             t_table = time.perf_counter() - t
             fetched = set()
             for step, iso in (("first", isos[0]), ("moved", isos[1])):
                 r = surface(arr, table, b, iso, fetched)
                 r.update(field=name, block=b, iso=iso, step=step, table_s=t_table, label=LABEL)
                 rows.append(r)
-                print(name, f"b={b:2d} {step:5s} picked={r['picked']:6d} new={r['new']:6d} "
-                      f"bytes={r['bytes'] / 2**20:.1f}MiB fetch={r['fetch_s']:.2f}s "
-                      f"total={r['total_s']:.2f}s tris={r['tris']}", flush=True)
+                print(
+                    name,
+                    f"b={b:2d} {step:5s} picked={r['picked']:6d} new={r['new']:6d} "
+                    f"bytes={r['bytes'] / 2**20:.1f}MiB fetch={r['fetch_s']:.2f}s "
+                    f"total={r['total_s']:.2f}s tris={r['tris']}",
+                    flush=True,
+                )
 
 # On the VMs results go outside the repository copy, which sync.sh --delete rewrites.
 out = Path(os.environ.get("USECASE_RESULTS", Path(__file__).resolve().parent / "results"))

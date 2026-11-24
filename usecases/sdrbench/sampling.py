@@ -20,7 +20,9 @@ from pathlib import Path
 
 import numpy as np
 
-src = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "sdrbench")
+src = Path(
+    sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "sdrbench"
+)
 BLOCKS = [4, 8, 16, 32]
 FRACTIONS = [1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1]
 SEEDS = 5
@@ -78,15 +80,25 @@ def run(name, arrs, g, values, edges, tail_ref):
                 tq = float(np.quantile(np.concatenate(tail_samples), TAIL_Q))
                 tails.append(abs(tq - tail_ref) / abs(tail_ref))
             fetched = n * (b + 2 * g) ** 3 * sum(a.itemsize for a in arrs)
-            row = dict(field=name, block=b, target=f, n_blocks=n,
-                       point_frac=n * b**3 / total_points, bytes=fetched,
-                       bytes_frac=fetched / whole_bytes,
-                       l1_mean=float(np.mean(l1s)), l1_std=float(np.std(l1s)),
-                       tail_relerr_mean=float(np.mean(tails)))
+            row = dict(
+                field=name,
+                block=b,
+                target=f,
+                n_blocks=n,
+                point_frac=n * b**3 / total_points,
+                bytes=fetched,
+                bytes_frac=fetched / whole_bytes,
+                l1_mean=float(np.mean(l1s)),
+                l1_std=float(np.std(l1s)),
+                tail_relerr_mean=float(np.mean(tails)),
+            )
             rows.append(row)
-            print(f"{name} b={b:2d} f={f:.0e} n={n:7d} bytes={row['bytes_frac']:.4f} "
-                  f"L1={row['l1_mean']:.4f}±{row['l1_std']:.4f} tail={row['tail_relerr_mean']:.4f} "
-                  f"{time.time() - t0:.1f}s", flush=True)
+            print(
+                f"{name} b={b:2d} f={f:.0e} n={n:7d} bytes={row['bytes_frac']:.4f} "
+                f"L1={row['l1_mean']:.4f}±{row['l1_std']:.4f} tail={row['tail_relerr_mean']:.4f} "
+                f"{time.time() - t0:.1f}s",
+                flush=True,
+            )
     return rows
 
 
