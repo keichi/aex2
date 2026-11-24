@@ -236,6 +236,14 @@ impl DataConn {
     }
 }
 
+/// How many fetches one connection may have out: `credit`, but no more than
+/// its share of what is left, so that a transfer smaller than every
+/// connection's full credit is still spread over all of them. That matters
+/// when the server compresses, since then each connection is a core.
+fn fair_credit(credit: usize, remaining: usize, live: usize) -> usize {
+    credit.min(remaining.div_ceil(live.max(1))).max(1)
+}
+
 /// How the pool runs one batch of transfers.
 #[derive(Debug, Clone, Copy)]
 pub struct FetchSpec {
@@ -558,6 +566,7 @@ impl Transfer<'_> {
             loop {
                 let mut fresh = VecDeque::new();
                 if state.error.is_none() {
+                    let credit = fair_credit(credit, state.remaining, state.live);
                     while flight.len() + fresh.len() < credit {
                         match state.queue.pop_front() {
                             Some(chunk) => fresh.push_back(chunk),
@@ -713,3 +722,18 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_small_transfer_is_spread_over_every_connection() {
+        // 24 chunks over 8 connections at credit 16: 3 each, not 16 + 8.
+        assert_eq!(fair_credit(16, 24, 8), 3);
+        // A large one keeps the full credit.
+        assert_eq!(fair_credit(16, 1000, 8), 16);
+        // Never zero, or a connection with chunks left would stall.
+        assert_eq!(fair_credit(16, 1, 8), 1);
+        assert_eq!(fair_credit(16, 0, 0), 1);
+    }
+}
