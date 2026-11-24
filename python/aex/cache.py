@@ -6,6 +6,7 @@ request whose coordinates all fall on those progressions is cut out of it with
 numpy instead of crossing the network.
 """
 
+import itertools
 import threading
 from collections import OrderedDict
 from typing import Any, NamedTuple
@@ -43,6 +44,84 @@ class Lookup(NamedTuple):
 _MISS = Lookup(None, None, None)
 
 
+Box = tuple[tuple[int, ...], tuple[int, ...]]
+
+
+class _Boxes:
+    """Where one dataset's entries at one quality lie, to find candidates without a scan.
+
+    An entry can only answer a request inside its bounding box. Each is filed
+    under the cells it touches in a grid whose cells are the smallest power of
+    two wider than the box, at most two per axis; a request looks in the cell
+    its corner falls in, one per grid in use. Trying every entry cost N^2 over
+    a gather of N blocks.
+    """
+
+    def __init__(self) -> None:
+        self.boxes: dict[int, Box] = {}
+        self.cells: dict[tuple[int, tuple[int, ...]], set[int]] = {}
+        # Entries per grid, so a lookup only visits the grids in use.
+        self.levels: dict[int, int] = {}
+
+    def add(self, entry_id: int, box: Box) -> None:
+        self.boxes[entry_id] = box
+        level = _level(box)
+        self.levels[level] = self.levels.get(level, 0) + 1
+        for cell in _cells(box, level):
+            self.cells.setdefault((level, cell), set()).add(entry_id)
+
+    def remove(self, entry_id: int) -> None:
+        box = self.boxes.pop(entry_id)
+        level = _level(box)
+        self.levels[level] -= 1
+        if not self.levels[level]:
+            del self.levels[level]
+        for cell in _cells(box, level):
+            filed = self.cells[level, cell]
+            filed.discard(entry_id)
+            if not filed:
+                del self.cells[level, cell]
+
+    def holding(self, box: Box) -> list[int]:
+        """Entries whose box holds `box`."""
+        near: set[int] = set()
+        for level in self.levels:
+            near |= self.cells.get((level, tuple(v >> level for v in box[0])), set())
+        return [i for i in near if _within(box, self.boxes[i])]
+
+    def inside(self, box: Box) -> list[int]:
+        """Entries whose box lies within `box`."""
+        top = _level(box)
+        levels = [level for level in self.levels if level <= top]
+        cells = [(level, _cells(box, level)) for level in levels]
+        if sum(len(c) for _, c in cells) > len(self.boxes):
+            # A box wide against the entries; trying them all is cheaper.
+            pool: set[int] | dict[int, Box] = self.boxes
+        else:
+            pool = set().union(*(self.cells.get((lv, c), ()) for lv, cs in cells for c in cs))
+        return [i for i in pool if _within(self.boxes[i], box)]
+
+
+def _level(box: Box) -> int:
+    """log2 of the cell side for a box: the smallest power of two above its width."""
+    return max((h - lo for lo, h in zip(*box, strict=True)), default=0).bit_length()
+
+
+def _cells(box: Box, level: int) -> list[tuple[int, ...]]:
+    lo, hi = box
+    return list(
+        itertools.product(
+            *(range(a >> level, (b >> level) + 1) for a, b in zip(lo, hi, strict=True))
+        )
+    )
+
+
+def _within(inner: Box, outer: Box) -> bool:
+    return all(o <= i for o, i in zip(outer[0], inner[0], strict=True)) and all(
+        i <= o for i, o in zip(inner[1], outer[1], strict=True)
+    )
+
+
 class Cache:
     """A byte-bounded LRU of transferred results, shared by a client's arrays.
 
@@ -56,6 +135,7 @@ class Cache:
         self._lock = threading.Lock()
         # Least recently used first.
         self._entries: OrderedDict[int, _Entry] = OrderedDict()
+        self._boxes: dict[tuple[int, str, Any], _Boxes] = {}
         self._next_id = 0
         self._bytes = 0
         self._hits = 0
@@ -77,9 +157,17 @@ class Cache:
         quality = _quality_key(quality)
         with self._lock:
             best = None
-            for entry_id, entry in self._entries.items():
-                if (entry.handle, entry.name, entry.quality) != (handle, name, quality):
-                    continue
+            boxes = self._boxes.get((handle, name, quality))
+            bounds = _wanted_box(wanted)
+            if boxes is None:
+                candidates: list[int] = []
+            elif bounds is None:
+                # An empty request fits anywhere; rare enough to try every entry.
+                candidates = list(boxes.boxes)
+            else:
+                candidates = boxes.holding(bounds)
+            for entry_id in candidates:
+                entry = self._entries[entry_id]
                 if best is not None and entry.data.nbytes >= best[1].data.nbytes:
                     continue
                 if all(
@@ -115,14 +203,20 @@ class Cache:
         progressions = tuple(_progression(axis) for axis in axes)
         data = out.reshape([n for _, _, n in progressions])
         entry = _Entry(handle, name, _quality_key(quality), progressions, data, applied)
+        box = _box(progressions)
         with self._lock:
+            boxes = self._boxes.get(entry[:3])
+            if boxes is None:
+                boxes = self._boxes[entry[:3]] = _Boxes()
             # An entry the new one covers would never be the smallest to answer.
-            for entry_id, old in list(self._entries.items()):
-                if old[:3] == entry[:3] and all(
+            for entry_id in boxes.inside(box):
+                old = self._entries[entry_id]
+                if all(
                     _contains(new, ("range", s, n, k))
                     for new, (s, k, n) in zip(progressions, old.axes, strict=True)
                 ):
                     self._remove(entry_id)
+            boxes.add(self._next_id, box)
             self._entries[self._next_id] = entry
             self._next_id += 1
             self._bytes += data.nbytes
@@ -148,7 +242,36 @@ class Cache:
             }
 
     def _remove(self, entry_id: int) -> None:
-        self._bytes -= self._entries.pop(entry_id).data.nbytes
+        entry = self._entries.pop(entry_id)
+        self._bytes -= entry.data.nbytes
+        # An emptied group stays: store may be about to add to it.
+        self._boxes[entry[:3]].remove(entry_id)
+
+
+def _box(axes: tuple[Progression, ...]) -> Box:
+    """The lowest and highest source coordinate of an entry along each axis."""
+    ends = [(start, start + step * (length - 1)) for start, step, length in axes]
+    return tuple(min(e) for e in ends), tuple(max(e) for e in ends)
+
+
+def _wanted_box(wanted: list[tuple[Any, ...]]) -> Box | None:
+    """The box a request spans, or None if it is empty along some axis."""
+    lo, hi = [], []
+    for axis in wanted:
+        if axis[0] == "point":
+            first = last = axis[1]
+        elif axis[0] == "range":
+            _, start, length, step = axis
+            if length == 0:
+                return None
+            first, last = start, start + step * (length - 1)
+        else:
+            if axis[1].size == 0:
+                return None
+            first, last = int(axis[1].min()), int(axis[1].max())
+        lo.append(min(first, last))
+        hi.append(max(first, last))
+    return tuple(lo), tuple(hi)
 
 
 def _quality_key(quality: dict[str, Any] | None) -> Any:

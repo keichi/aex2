@@ -222,6 +222,43 @@ def test_a_result_larger_than_the_cache_is_not_stored():
     assert _ask(cache, np.s_[0, 0]) is not None
 
 
+def test_many_blocks_each_answer_their_own_requests():
+    # Tiles, as a gather of blocks leaves them: lookups narrowed by bounding box
+    # must still find each, and nothing between two.
+    cache = Cache(1 << 20)
+    blocks = [
+        np.s_[i : i + 2, j : j + 3, k : k + 2]
+        for i in range(0, 6, 2)
+        for j in range(0, 7, 3)
+        for k in range(0, 5, 2)
+    ]
+    for block in blocks:
+        _store(cache, block)
+    assert cache.stats()["entries"] == len(blocks)
+    for block in blocks:
+        _check(_ask(cache, block), block)
+    assert _ask(cache, np.s_[1:3, 0:3, 0:2]) is None
+
+
+def test_the_newest_entry_answers_through_churn():
+    # Thousands of stores and evictions, so removed rows are left behind and
+    # compacted many times over.
+    rng = np.random.default_rng(2)
+    capacity = SOURCE.nbytes // 3
+    cache = Cache(capacity)
+    for _ in range(3000):
+        cached = _valid(lambda: _random_basic_key(rng))
+        result = np.asarray(SOURCE[cached])
+        if 0 in result.shape or result.nbytes > capacity:
+            continue
+        _store(cache, cached)
+        key = _within(rng, cached)
+        hit = _ask(cache, key)
+        assert hit is not None, (cached, key)
+        _check(hit, key)
+    assert cache.stats()["evictions"] > 100
+
+
 def test_a_closed_file_takes_its_entries_with_it():
     cache = Cache(1 << 20)
     _store(cache, np.s_[:])
