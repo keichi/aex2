@@ -6,7 +6,7 @@ README は利用者向けの手順だけを載せている。ここには実装�
 
 ## 状態
 
-**M6 (評価) まで実装済み。** Python と Rust の両方から
+**M12 (クライアント側キャッシュ) まで実装済み。** Python と Rust の両方から
 `.npy`、HDF5 (netCDF-4 を含む)、Zarr v3 (sharding を含む) の任意の選択を取得できる。実データは protobuf を
 一切通らず、カーネルから呼び出し側のバッファ (Python では `np.empty` した配列) へ
 直接読み込まれる。1 クライアントが複数のデータ接続を使い、VM 間の実ネットワークでは
@@ -18,6 +18,11 @@ Python から読むと、前身の v1 が 456 MiB/s のところ 10,647 MiB/s (2
 小さい選択は 1 往復で返り (`inline_limit_bytes` 以下)、`gather` は N 個の選択を
 1 往復にまとめる。往復 100 ms で 64 個なら 6,460 ms が 102 ms になる
 ([gather の測定](benchmark-gather.md))。`np.sum` などの集約はサーバで計算する。
+
+`at()` で転送ごとに品質を下げられる。誤差上限付き圧縮 (SZ3 / ZFP)、dtype キャスト、
+gzip を選べ、帯域の狭い回線では無損失より速く届く ([SZ3 の測定](benchmark-sz.md))。
+`Client(cache_bytes=...)` は取得済みの結果に含まれる要求を往復なしで返す
+([キャッシュの測定](benchmark-cache.md))。
 
 ## クレートの役割
 
@@ -36,14 +41,16 @@ Python から読むと、前身の v1 が 456 MiB/s のところ 10,647 MiB/s (2
 - `aex-client` — 同期 API の Rust クライアント。`prepare` / `fill`、
   `prepare_many` / `fill_many`、`apply_function`、`stats`、
   `read_selection_into` / `read_selection` / `read_selection_as`。転送は
-  `granted_streams` 本の接続へワークスティーリングで配り、各接続は credit 個まで
-  `FETCH` を先行投入する。切れた接続のチャンクだけを別接続で再取得する
+  `granted_streams` 本の接続へワークスティーリングで配り、各接続は credit 個
+  (残りのチャンクの均等割りが小さければそちら) まで `FETCH` を先行投入する。
+  切れた接続のチャンクだけを別接続で再取得する
 - `aex-py` — PyO3 による拡張モジュール `aex._aex`。ネットワーク待ちの間は GIL を解放し、
   出力配列を検証してから直接書き込む
 - `python/aex` — ほぼ v1 と同じ API (`Client` / `FileProxy` / `GroupProxy` / `ArrayProxy`)。
   v1 にない `arr[..., 0]`、`arr[:, None]`、boolean mask にも対応。`GroupProxy` は
   h5py と同じ `Mapping` で、反復は子の名前を返す (v1 はプロキシを返した)。性能用 API として
-  `read_into` / `gather` / `get_async` / `at()` (適応品質の枠) / `client.stats()`。
+  `read_into` / `gather` / `get_async` / `at()` (適応品質) / `client.stats()`、
+  および取得済みの結果を使い回す `Client(cache_bytes=...)` (既定 0 = 無効)。
   `np.sum` などの集約 (SPEC §5.8) はサーバで計算し、`arr.view[0:100]` で転送せずに
   選択へ集約できる
 
@@ -59,7 +66,9 @@ Python から読むと、前身の v1 が 456 MiB/s のところ 10,647 MiB/s (2
   `dtype` / `out` / `where` / `initial` を指定したものは同様にローカルで計算する
 - **サーバの集約は 1 スレッドで逐次読む**。float の総和は numpy (pairwise) と
   ビット単位では一致しない
-- **適応品質は誤差上限のみ**。`sz` / `zfp` feature を有効にしたビルドで
+- **適応品質は絶対誤差上限・dtype キャスト・gzip のみ**。`at(dtype=...)` は
+  float64 → float32 と float32 → float16、`at(codec="gzip")` は無損失で、どちらも
+  既定ビルドに入っている。`sz` / `zfp` feature を有効にしたビルドでは
   `at(abs_error=...)` が誤差保証圧縮になる。コーデックは転送ごとに選べ
   (`at(abs_error=1e-3, codec="zfp")`)、実際に使われたものが
   `applied_quality["codec"]` に返る。既定は SZ3
@@ -74,8 +83,10 @@ Python から読むと、前身の v1 が 456 MiB/s のところ 10,647 MiB/s (2
   **NaN / Inf を含む配列では上限を保証しない** (SZ3 にこの制限は無い)
 - **どちらのコーデックも単スレッドで走る**ので、圧縮転送では `streams` がそのまま
   何コアで圧縮するかを決める。既定の 8 は無損失転送に合わせた値で、コア数まで
-  上げると 1.7 〜 1.9 倍になる。dtype キャスト・間引き・値域相対の誤差、および
-  float32 / float64 以外の dtype は EXACT で返し、`AexQualityWarning` を出す。
+  上げると 1.7 〜 1.9 倍になる。律速はサーバ側の圧縮で、展開はその 0.4 〜 0.9 倍の
+  時間で並行に進む ([内訳](benchmark-breakdown.md))。値域相対の誤差、誤差上限での
+  float32 / float64 以外の dtype、上の 2 組以外のキャストは EXACT で返し、
+  `AexQualityWarning` を出す。間引きは品質ではなく、ステップ付きのスライスで頼む。
   既定ビルドと Python の wheel にはどちらのコーデックも入っていない
 - **表現できない型の属性は `.attrs` に現れない**。数値と文字列は載るが、compound、
   enum、オブジェクト参照、opaque、文字列の配列、および 64 KiB を超えるものは
@@ -172,6 +183,7 @@ tests/python/      v1 から移植した pytest と numpy との差分テスト
 | [クライアント側キャッシュ](benchmark-cache.md) | VM 間 + netem | 取得済みの範囲の内側はヒットで 0.03 〜 0.1 ms、遅延に依らない。100 ms で転送の 1,010 〜 2,741 倍。fancy index はヒットでも数 ms。小さい転送が遠距離で 8 RTT かかるのはサーバの OS 設定 (アイドル後のスロースタートと送信バッファの上限) で、直すと 2 RTT |
 | [誤差保証圧縮 (SZ3)](benchmark-sz.md) | VM 間 + tc | 勝ち負けを決めるのは帯域。1 Gbit/s で 4.6 〜 13.8 倍 |
 | [SZ3 と ZFP の比較](benchmark-zfp.md) | VM 間 + tc | 圧縮率は SZ3、速度は ZFP。2.5 〜 7.4 Gbit/s で入れ替わる |
+| [圧縮転送の内訳 (SDRBench)](benchmark-breakdown.md) | VM 間 + tc | 律速はサーバの圧縮 (接続時間の 52 〜 93 %)。512 MiB 未満の転送が接続の一部しか使っていなかったのを直し、100 MB の場が 3.8 〜 4.9 倍 |
 | [Linux での転送性能](benchmark-linux.md) | Linux 機 | Linux ではソケットが律速。実ネットワークに近いのはこちら |
 | [v1 との比較](benchmark-m3-v1-v2.md) | Mac・VM | Python から測った v1 との比較。以降の最適化はここを起点に追う |
 | [M2 時点の転送性能](benchmark-m2-local.md) | ローカル | 単一接続の律速をメモリ帯域と 1 チャンクあたりの往復に分解した |

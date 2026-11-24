@@ -248,11 +248,12 @@ class ArrayProxy:
         done. To take every n-th element, slice with a step instead: that is an
         ordinary selection and needs no quality at all.
 
-        Only ``abs_error`` is implemented, on float32 and float64, and only by
-        a server and an extension module built with the ``sz`` or ``zfp``
-        feature. A bound relative to the value range would have to mean the
-        range of the whole selection, and a compressed block only ever sees its
-        own.
+        ``dtype`` narrows float64 to float32 or float32 to float16. Of the
+        error bounds only ``abs_error`` is implemented, on float32 and float64,
+        and only by a server and an extension module built with the ``sz`` or
+        ``zfp`` feature. A bound relative to the value range would have to
+        mean the range of the whole selection, and a compressed block only ever
+        sees its own.
 
         ``codec`` names how the bytes travel. ``"sz"`` and ``"zfp"`` carry an
         error bound, and left out the server uses whichever it was built with.
