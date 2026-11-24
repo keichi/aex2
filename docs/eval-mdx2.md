@@ -14,9 +14,11 @@ mdx2 上の VM 2 台で測るときの決まりごと。測定結果そのもの
 | OS | Ubuntu 24.04.4 (kernel 6.8.0-136) | 同じ |
 | データ | `/mnt/aexram` (tmpfs 12 GiB)、`~/disk` (virtio) | なし |
 
-- SSH の別名は `~/.ssh/config` にあり、`mdx2-gw` 経由、ユーザ `mdxuser`
+- SSH の別名は `~/.ssh/config` にあり、`mdx2-gw` 経由、ユーザ `mdxuser`。
+  同じ名前で Rex のホストとしても登録してある (`rex hosts`)。**VM での操作は Rex で行う**
+  (下記「Rex で操作する」)
 - **VM どうしも ssh できる**。`aex2-eval2` の `~/.ssh/id_ed25519` が両方の
-  `authorized_keys` に入っている。数時間かかる掃引を VM 側の tmux で回すためで、
+  `authorized_keys` に入っている。掃引スクリプトが VM 側から両方の VM を触るためで、
   Mac が寝ても止まらない (手順は「長い掃引を VM 上で回す」)
 - VM 間は RTT 約 0.7 ms、MTU 1442 (MSS 1390)。帯域は共有で、**同条件でも日によって振れる**
 - ハードウェアの詳細は [benchmark-mdx2.md](benchmark-mdx2.md#測定環境) の「測定環境」
@@ -30,6 +32,47 @@ mdx2 上の VM 2 台で測るときの決まりごと。測定結果そのもの
 3. **サーバ設定はリポジトリの TOML を使う。** ホームに置いた一時的な TOML で測った
    結果を記録するなら、その TOML も `benchmarks/mdx2/` にコミットする
 4. **フィクスチャは決まった場所に決まった名前で置く** (下記)。場所を増やしたらこの文書に足す
+5. **VM でのコマンドは Rex で打つ。** Mac から `ssh host '...'` を 1 回ずつ打つのも、
+   VM 側の tmux もやめた。ssh のまま残すのはファイルの転送 (`sync.sh`、`rsync`) と、
+   掃引スクリプトが VM どうしで打つものだけ
+
+## Rex で操作する
+
+Rex のホスト `aex2-eval1` / `aex2-eval2` にはそれぞれセッションが 1 つある。
+Mac との接続が切れても、VM 上のセッションとその中のプログラムは動き続ける。
+
+**1 回で終わるコマンド**は `benchmarks/mdx2/rx.sh` で打つ。コマンドごとに新しいタブを
+開き、終わるのを待って出力を表示し、タブを閉じる。終了コードはコマンドのものを返す。
+コマンドは `bash -lc` で包まれるので、cargo も PATH に入っている。
+
+```console
+$ benchmarks/mdx2/rx.sh aex2-eval1 'ls -l /mnt/aexram'
+$ benchmarks/mdx2/rx.sh aex2-eval2 'cd aex2 && cat REVISION'
+```
+
+**動かし続けるもの** (サーバ、掃引) には名前付きのタブを開き、開いたままにする。
+`--keep-open` を付けると、終わったあとも出力を読める。
+
+```console
+$ s=$(rex -S aex2-eval2 ls --json | jq -r '.sessions[0].session_id')
+$ b=$(rex -S aex2-eval2 window new -s $s sweep --focus=false --keep-open --json \
+    -- bash -lc 'cd aex2 && ...' | jq -r '.block_ids[0]')
+$ rex -S aex2-eval2 capture -s $s -b $b --trim --unwrap | tail -5   # 進み具合
+$ rex -S aex2-eval2 wait $b --for 4h                               # 終わるまで待つ
+$ rex -S aex2-eval2 send -s $s -b $b $'\003'                      # 止める (Ctrl-C)
+$ rex -S aex2-eval2 window close -s $s WINDOW                      # 片付ける
+```
+
+- **止めるときは Ctrl-C を送る。** プロセスに SIGINT が届くので、掃引スクリプトの
+  `trap restore EXIT` が走り、netem と sysctl が戻る (確かめた)。`| tee` も同時に死ぬので、
+  `trap` が標準出力に書くものは失われ、終了コードは 141 になる。`kill -9` や VM の再起動
+  では `trap` は走らない
+- **使い終わったタブは閉じる。** `rex -S HOST window ls -s $s --json` で残っているものを見る
+- Mac がスリープしたり、ハードウェア鍵がエージェントから外れたりすると、Rex の
+  トンネルが落ちて `could not be reached` になる。VM 上の作業は続いているので、
+  鍵を戻して `rex hosts check` が `reachable` を返せば、そのまま続きから読める
+- `rex -S` に届かないホストを渡すと、**Mac 上の Rex で黙って実行される**ことがある。
+  `rx.sh` の出力が VM のものらしくなければ、まず `rex hosts check` を見る
 
 ## 初回セットアップ (両方の VM)
 
@@ -43,8 +86,8 @@ $ curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
 `~/.bashrc` の `. "$HOME/.cargo/env"` は非対話シェルの早期 return より後にあるので、
-`ssh host cargo ...` では cargo が見つからない。**リモートでコマンドを打つときは
-`bash -lc '...'` で包む** (`.profile` が PATH を通す)。
+非対話のシェルでは cargo が見つからない。`rx.sh` と下の例は **`bash -lc '...'` で包む**
+(`.profile` が PATH を通す)。`sync.sh` のように ssh で直接打つものも同じ。
 
 Python 環境はリポジトリのコピーを送ったあとに作る (`.venv` は同期で消えない)。
 
@@ -74,8 +117,8 @@ zarr-python に**同じストアをネットワーク越しに読ませる**比�
 をするときは、サーバに nginx を、**クライアント側の venv** に読み手を入れる。
 
 ```console
-$ ssh aex2-eval1 'sudo apt-get install -y nginx && sudo systemctl disable --now nginx'
-$ ssh aex2-eval2 "bash -lc 'cd ~/aex2 && uv pip install \"zarr>=3\" fsspec aiohttp obstore'"
+$ benchmarks/mdx2/rx.sh aex2-eval1 'sudo apt-get install -y nginx && sudo systemctl disable --now nginx'
+$ benchmarks/mdx2/rx.sh aex2-eval2 'cd ~/aex2 && uv pip install "zarr>=3" fsspec aiohttp obstore'
 ```
 
 - nginx は配布物のサービスとしてではなく、**リポジトリの
@@ -91,9 +134,9 @@ HDF5 を**ネットワーク越しに読む相手**との比較 ([HDF5 のリモ
 自前のバージョンで引くので、`~/aex2/.venv` ではなく**専用の venv** に入れる。
 
 ```console
-$ ssh aex2-eval2 "bash -lc 'cd ~/aex2 && uv pip install h5py h5pyd requests'"
-$ ssh aex2-eval1 "bash -lc 'uv venv --python 3.13 ~/hsds-venv &&
-    uv pip install --python ~/hsds-venv/bin/python hsds h5pyd h5py'"
+$ benchmarks/mdx2/rx.sh aex2-eval2 'cd ~/aex2 && uv pip install h5py h5pyd requests'
+$ benchmarks/mdx2/rx.sh aex2-eval1 'uv venv --python 3.13 ~/hsds-venv &&
+    uv pip install --python ~/hsds-venv/bin/python hsds h5pyd h5py'
 ```
 
 HSDS がリンクできるのは**自分のバケツのディレクトリの中にあるファイルだけ**なので、
@@ -101,11 +144,11 @@ fixture へのハードリンクをそこに置く。tmpfs なので実体は増
 フォルダは 1 度だけ作る。
 
 ```console
-$ ssh aex2-eval1 'mkdir -p /mnt/aexram/hsds &&
+$ benchmarks/mdx2/rx.sh aex2-eval1 'mkdir -p /mnt/aexram/hsds &&
     for f in mem.h5 mem-gzip.h5 mem-gzip-noisy.h5; do ln -f /mnt/aexram/$f /mnt/aexram/hsds/$f; done'
-$ ssh aex2-eval1 "bash -lc 'cd aex2 && bash benchmarks/mdx2/hsds.sh 1 4 &&
+$ benchmarks/mdx2/rx.sh aex2-eval1 'cd aex2 && bash benchmarks/mdx2/hsds.sh 1 4 &&
     export HS_ENDPOINT=http://localhost:5101 HS_USERNAME=test HS_PASSWORD=test HS_BUCKET=hsds &&
-    ~/hsds-venv/bin/hstouch /home/ && ~/hsds-venv/bin/hstouch /home/test/'"
+    ~/hsds-venv/bin/hstouch /home/ && ~/hsds-venv/bin/hstouch /home/test/'
 ```
 
 pip で入れた HSDS には、この比較のために直した箇所が 1 つある。**データノードの
@@ -114,7 +157,7 @@ pip で入れた HSDS には、この比較のために直した箇所が 1 つ�
 直す。サーバを 1 つしか立てないなら要らない。
 
 ```console
-$ ssh aex2-eval1 "sed -i 's/dn_port = 6101 .*/dn_port = int(os.environ.get(\"HSDS_DN_PORT\", 6101))/' \
+$ benchmarks/mdx2/rx.sh aex2-eval1 "sed -i 's/dn_port = 6101 .*/dn_port = int(os.environ.get(\"HSDS_DN_PORT\", 6101))/' \
     ~/hsds-venv/lib/python3.13/site-packages/hsds/hsds_app.py"
 ```
 
@@ -183,7 +226,7 @@ v1 との比較をするときだけ、`~/aex` に v1 (`4dcb6c3`) を置いて `
   黙って `EXACT` に落とすので、`aexbench` の assert が落ちるまで気づかない。
   等差数列の `mem.npy` は予測器に完全に当たってしまい圧縮率が実データについて
   何も言わないので、`wave.npy` を使う
-- 揃っているかは `ssh aex2-eval1 'ls -l /mnt/aexram /mnt/aexram/m3 ~/disk'` で確かめる。
+- 揃っているかは `benchmarks/mdx2/rx.sh aex2-eval1 'ls -l /mnt/aexram /mnt/aexram/m3 ~/disk'` で確かめる。
   `/mnt/aexram` が空なら再起動で消えている
 - **`/dev/shm` は使わない。** systemd がログアウト時に中身を消す
 - **`/mnt/aexram` は 20 GiB。** 2026-09-21 に Zarr のフィクスチャを足すとき 12 GiB では
@@ -227,7 +270,7 @@ $ benchmarks/mdx2/sync.sh aex2-eval1      # 片方だけ
 テストも VM で回せる。
 
 ```console
-$ ssh aex2-eval1 "bash -lc 'cd aex2 && cargo clippy --all-targets --all-features -- -D warnings && cargo test --release'"
+$ benchmarks/mdx2/rx.sh aex2-eval1 'cd aex2 && cargo clippy --all-targets --all-features -- -D warnings && cargo test --release'
 ```
 
 ## サーバの起動と停止
@@ -242,9 +285,9 @@ $ ssh aex2-eval1 "bash -lc 'cd aex2 && cargo clippy --all-targets --all-features
 リモート比較のときは、同じ `/mnt/aexram` を配る nginx も立てる。
 
 ```console
-$ ssh aex2-eval1 'sudo nginx -c /home/mdxuser/aex2/benchmarks/mdx2/nginx-zarr.conf'
-$ ssh aex2-eval2 'curl -sI http://192.168.100.207:8080/mem.zarr/zarr.json | head -1'
-$ ssh aex2-eval1 'sudo nginx -c /home/mdxuser/aex2/benchmarks/mdx2/nginx-zarr.conf -s stop'
+$ benchmarks/mdx2/rx.sh aex2-eval1 'sudo nginx -c /home/mdxuser/aex2/benchmarks/mdx2/nginx-zarr.conf'
+$ benchmarks/mdx2/rx.sh aex2-eval2 'curl -sI http://192.168.100.207:8080/mem.zarr/zarr.json | head -1'
+$ benchmarks/mdx2/rx.sh aex2-eval1 'sudo nginx -c /home/mdxuser/aex2/benchmarks/mdx2/nginx-zarr.conf -s stop'
 ```
 
 **nginx が律速でないことを測ってから**比較する。ストアの全チャンクを 16 プロセスの
@@ -252,25 +295,32 @@ $ ssh aex2-eval1 'sudo nginx -c /home/mdxuser/aex2/benchmarks/mdx2/nginx-zarr.co
 curl のほうが先に頭打ちになる)。
 
 ```console
-$ ssh aex2-eval2 'seq 0 1023 | sed "s|^|url = \"http://192.168.100.207:8080/mem-noisy.zarr/array/c/|;
+$ benchmarks/mdx2/rx.sh aex2-eval2 'seq 0 1023 | sed "s|^|url = \"http://192.168.100.207:8080/mem-noisy.zarr/array/c/|;
     s|$|\"\noutput = \"/dev/null\"|" > /tmp/curl.conf
   cd /tmp && split -n l/16 -d curl.conf part
   time (for f in part*; do curl -s -Z --parallel-max 8 -K $f & done; wait)'
 ```
 
+サーバは TOML ごとに、eval1 の Rex セッションに**その TOML の名前のタブ**を開いて
+前面で動かす。ログはタブにも `~/logs/<TOML 名>.log` にも残る。
+
 ```console
+$ s=$(rex -S aex2-eval1 ls --json | jq -r '.sessions[0].session_id')
 $ for c in aex aex-decode-cache-64m; do
-    ssh aex2-eval1 "cd aex2; mkdir -p ~/logs; setsid nohup target/release/aex-server \
-      --config benchmarks/mdx2/$c.toml > ~/logs/$c.log 2>&1 < /dev/null &"
+    rex -S aex2-eval1 window new -s $s $c --focus=false --keep-open --json -- bash -lc \
+      "cd aex2 && mkdir -p ~/logs && target/release/aex-server --config benchmarks/mdx2/$c.toml 2>&1 | tee ~/logs/$c.log" \
+      | jq -r '.block_ids[0]'
   done
-$ sleep 1; ssh aex2-eval1 'ss -ltn | grep -E ":50[0-9]9[12]"'   # 2 行 × サーバ数出れば立ち上がっている
-$ ssh aex2-eval1 'pkill -x aex-server'                    # 止める
+$ benchmarks/mdx2/rx.sh aex2-eval1 'ss -ltn | grep -E ":50[0-9]9[12]"'   # 2 行 × サーバ数出れば立ち上がっている
+$ rex -S aex2-eval1 send -s $s -b BLOCK $'\003'                         # 止める (タブごとに)
 ```
 
-- `setsid nohup ... < /dev/null &` を**単独の文**にしないと ssh が返ってこない。
-  `cd aex2 && setsid ... &` と書くと `&&` の連なり全体が ssh の出力を掴んだまま裏に回る
-- ログは `~/logs/<TOML 名>.log`。一時的にポートだけ変えるなら `--control-addr` /
-  `--data-addr` で上書きできる
+- `setsid nohup ... &` で裏に回すのはやめた。タブに残っていれば、動いているかどうかも
+  ログも Rex から見える。止めたらタブを閉じる
+- 段階ごとの時間 (読み出し・圧縮・送信) が要る測定では、`AEX_LOG=info,aex_server::dataplane=debug`
+  を付けて立てる。接続を閉じるたびに 1 行出る
+  ([benchmark-breakdown.md](benchmark-breakdown.md))
+- 一時的にポートだけ変えるなら `--control-addr` / `--data-addr` で上書きできる
 - `data_advertise_host` は空のままでよい。制御プレーンに届いたアドレスがそのまま使われる
 
 ## 測定の手順
@@ -278,7 +328,7 @@ $ ssh aex2-eval1 'pkill -x aex-server'                    # 止める
 1. **前片付けと状態確認** (両方の VM)
 
    ```console
-   $ for h in aex2-eval1 aex2-eval2; do ssh $h 'hostname; pgrep -a "aex|iperf3"; uptime;
+   $ for h in aex2-eval1 aex2-eval2; do benchmarks/mdx2/rx.sh $h 'hostname; pgrep -a "aex|iperf3"; uptime;
        cat aex2/REVISION; rustc -V 2>/dev/null || ~/.cargo/bin/rustc -V; iperf3 -v | head -1;
        sysctl net.core.wmem_max net.ipv4.tcp_congestion_control \
          net.ipv4.tcp_slow_start_after_idle'; done
@@ -301,10 +351,10 @@ $ ssh aex2-eval1 'pkill -x aex-server'                    # 止める
    向きは AEX2 と同じ**サーバ → クライアント** (`-R`)。1 本と 16 本の両方を取る
 
    ```console
-   $ ssh aex2-eval1 'iperf3 -s -D'; sleep 1
-   $ ssh aex2-eval2 'iperf3 -c 192.168.100.207 -t 10 -Z -R' | grep receiver
-   $ ssh aex2-eval2 'iperf3 -c 192.168.100.207 -t 10 -Z -R -P 16' | grep 'SUM.*receiver'
-   $ ssh aex2-eval1 'pkill -x iperf3'
+   $ benchmarks/mdx2/rx.sh aex2-eval1 'iperf3 -s -D'; sleep 1
+   $ benchmarks/mdx2/rx.sh aex2-eval2 'iperf3 -c 192.168.100.207 -t 10 -Z -R' | grep receiver
+   $ benchmarks/mdx2/rx.sh aex2-eval2 'iperf3 -c 192.168.100.207 -t 10 -Z -R -P 16' | grep 'SUM.*receiver'
+   $ benchmarks/mdx2/rx.sh aex2-eval1 'pkill -x iperf3'
    ```
 
    値は最後の `receiver` 行 (16 本なら `[SUM]` の行)。Gbit/s は 10^9 ビットなので、
@@ -320,13 +370,15 @@ $ ssh aex2-eval1 'pkill -x aex-server'                    # 止める
    片方をまとめて測ってからもう片方、はしない。この VM は同条件でも振れが大きい
 
    ```console
-   $ for r in 1 2 3 4 5; do for s in 1 16; do for p in 50191 50291; do
-       ssh aex2-eval2 "bash -lc 'cd aex2 && target/release/aexbench \
-         http://192.168.100.207:$p mem.npy --bytes \$((4<<30)) \
-         --streams $s --reps 1 --label p$p'"
-     done; done; done | tee ~/aex2-bench.txt
+   $ benchmarks/mdx2/rx.sh aex2-eval2 'cd aex2 &&
+       for r in 1 2 3 4 5; do for s in 1 16; do for p in 50191 50291; do
+         target/release/aexbench http://192.168.100.207:$p mem.npy --bytes $((4<<30)) \
+           --streams $s --reps 1 --label p$p
+       done; done; done' | tee ~/aex2-bench.txt
    $ sed -E 's/ +median +([0-9]+).*/ \1/' ~/aex2-bench.txt | sort -k1,6 -k7n
    ```
+
+   数分を超えるなら、`rx.sh` ではなく次の節のように名前付きのタブで回す
 
    並べ替えると条件ごとに n 行ずつ並ぶので、真ん中の行が中央値。`--label` を付けないと
    どのサーバの行か分からない。
@@ -338,23 +390,33 @@ $ ssh aex2-eval1 'pkill -x aex-server'                    # 止める
 
 ## 長い掃引を VM 上で回す
 
-`param-sweep.sh` のように数時間かかるものは、Mac ではなく `aex2-eval2` の tmux で回す。
-Mac がスリープすると ssh が落ち、netem と sysctl が設定されたまま残るため。
+`param-sweep.sh` のように数十分以上かかるものは、`aex2-eval2` の Rex セッションに
+掃引の名前のタブを開いて回す。Mac がスリープしても VM 上で走り続け、netem と sysctl は
+掃引の `trap` が戻す。
 
 スクリプトは `ssh` で両方の VM を触るので、VM 側で走らせるときは `SERVER` と `CLIENT`
 を**別名ではなく IP** にする (VM の `~/.ssh/config` には別名がない)。
 
 ```console
-$ ssh aex2-eval2 "tmux new-session -d -s sweep 'cd aex2 &&
-    SERVER=192.168.100.207 CLIENT=192.168.101.235 \
-    bash benchmarks/mdx2/param-sweep.sh 5 2>&1 | tee ~/param-sweep.txt'"
-$ ssh aex2-eval2 'tmux ls; tail -3 ~/param-sweep.txt'       # 進み具合
-$ ssh aex2-eval2 'tmux kill-session -t sweep'               # 止める
+$ s=$(rex -S aex2-eval2 ls --json | jq -r '.sessions[0].session_id')
+$ b=$(rex -S aex2-eval2 window new -s $s param-sweep --focus=false --keep-open --json \
+    -- bash -lc 'cd aex2 && SERVER=192.168.100.207 CLIENT=192.168.101.235 \
+       bash benchmarks/mdx2/param-sweep.sh 5 2>&1 | tee ~/param-sweep.txt; echo exit=${PIPESTATUS[0]}' \
+    | jq -r '.block_ids[0]')
+$ rex -S aex2-eval2 capture -s $s -b $b --trim --unwrap | tail -3   # 進み具合
+$ rex -S aex2-eval2 wait $b --for 4h                               # 終わるまで待つ
+$ rsync -a aex2-eval2:param-sweep.txt .                            # 結果を手元へ
 ```
 
-**tmux を kill すると `trap` が走らず netem と sysctl が残る**。止めたら
-`tc qdisc show dev enp3s0` と `sysctl net.ipv4.tcp_rmem net.core.rmem_max` を
-両方の VM で確かめ、残っていれば手で戻す。
+- 止めるときは `rex -S aex2-eval2 send -s $s -b $b $'\003'` (Ctrl-C)。`trap` が走って
+  netem と sysctl が戻る。終わったらタブを閉じる
+- `wait` に渡すブロック ID を打ち間違えると、待たずにすぐ返る (`not found`)。
+  返りが早すぎたら出力を見る
+- 掃引の中で `ssh` を打つループは、標準入力を読ませないこと。`while read ... done <<< "$LIST"`
+  の中の `ssh` は残りの行を食べてしまい、1 行目だけで黙って終わる。`read -u 3 ... done 3<<<`
+  のように別のディスクリプタから読む
+- 異常終了したら、`tc qdisc show dev enp3s0` と `sysctl net.ipv4.tcp_rmem net.core.rmem_max` を
+  両方の VM で (`rx.sh` で) 確かめ、残っていれば手で戻す
 
 ## 結果の記録
 
