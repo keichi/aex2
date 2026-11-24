@@ -13,7 +13,7 @@ import numpy.typing as npt
 
 from . import _aex
 from .cache import Lookup
-from .errors import AexFallbackError, AexFallbackWarning, AexQualityWarning
+from .errors import AexError, AexFallbackError, AexFallbackWarning, AexQualityWarning
 
 if TYPE_CHECKING:
     from .client import Client
@@ -64,9 +64,14 @@ def set_fallback_threshold(nbytes: int) -> None:
 
 Key = tuple[Any, ...]
 
-# The server's default max_transfers_per_session: a larger batch would evict
-# its own plans before they are fetched.
-_GATHER_BATCH = 64
+# A gather batch holds at most the server's default max_transfers_per_session
+# selections that need a plan (more would evict their own plans before they are
+# fetched), and small ones up to inline bytes that one reply carries (under half
+# the default 4 MiB message, which the server keeps for them). Small selections
+# hold no plan, so 4^3 blocks no longer cost a round trip per 64.
+_GATHER_PLANS = 64
+_GATHER_INLINE_BYTES = 1 << 20
+_GATHER_MAX = 4096
 
 # The server's default inline_limit_bytes, past which it refuses a reduction.
 _INLINE_LIMIT = 64 * 1024
@@ -327,8 +332,12 @@ class ArrayProxy:
         self._require_base("gather")
         cache = self._client._cache
         results: list[npt.NDArray[Any]] = []
-        for start in range(0, len(keys), _GATHER_BATCH):
-            wire_keys = [_to_wire(key, self.shape) for key in keys[start : start + _GATHER_BATCH]]
+        all_keys = [_to_wire(key, self.shape) for key in keys]
+        start = 0
+        while start < len(all_keys):
+            end = _gather_batch_end(all_keys, start, self.shape, self.dtype.str)
+            wire_keys = all_keys[start:end]
+            start = end
             found = [self._lookup(wire_key, None) for wire_key in wire_keys]
             batch = [f.hit for f in found]
             missing = [i for i, hit in enumerate(batch) if hit is None]
@@ -525,6 +534,27 @@ class _Viewer:
             array._attrs,
             array.shape,
         )
+
+
+def _gather_batch_end(keys: list[Key], start: int, shape: tuple[int, ...], dtype: str) -> int:
+    """Where a gather batch from `start` ends, within the plans and inline bytes of one reply."""
+    plans = inline = 0
+    end = start
+    while end < len(keys) and end - start < _GATHER_MAX:
+        try:
+            out_dtype, out_shape, _ = _aex.resolve(shape, dtype, keys[end])
+            nbytes = math.prod(out_shape) * np.dtype(out_dtype).itemsize
+        except AexError:
+            # The server reports it; count it as the costlier kind.
+            nbytes = _INLINE_LIMIT + 1
+        if nbytes <= _INLINE_LIMIT and inline + nbytes <= _GATHER_INLINE_BYTES:
+            inline += nbytes
+        elif plans < _GATHER_PLANS:
+            plans += 1
+        else:
+            break
+        end += 1
+    return end
 
 
 def _warn_as_numpy(

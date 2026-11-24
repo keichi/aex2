@@ -87,6 +87,15 @@ def test_gather_spans_several_batches(array_proxy):
         np.testing.assert_array_equal(result, expected_ds1()[key])
 
 
+def test_gather_packs_small_selections_past_the_plan_limit(array_proxy):
+    # Thousands of single elements answered inline, interleaved with more whole
+    # arrays (80 KB, past the inline limit) than the server keeps plans for.
+    keys = [np.s_[:] if i % 25 == 0 else np.s_[i % 100, (7 * i) % 200] for i in range(5000)]
+    data = expected_ds1()
+    for key, result in zip(keys, array_proxy.gather(keys), strict=True):
+        np.testing.assert_array_equal(result, data[key])
+
+
 def test_gather_raises_the_first_failure(array_proxy):
     with pytest.raises(aex.AexValueError, match="500"):
         array_proxy.gather([np.s_[0], np.s_[500], np.s_[600]])
