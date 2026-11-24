@@ -297,10 +297,13 @@ impl TransferRegistry {
 
 /// Where in `ids` the plan nobody has touched for longest is.
 fn least_recently_used(entries: &HashMap<u32, Arc<TransferEntry>>, ids: &[u32]) -> Option<usize> {
+    // Ties go to the older plan. Within one millisecond a batch's new plans
+    // tie with the last batch's, just fetched, and without this a new one
+    // could go before its client fetched it.
     ids.iter()
         .enumerate()
-        .filter_map(|(position, id)| Some((position, entries.get(id)?.last_used_ms())))
-        .min_by_key(|(_, last_used)| *last_used)
+        .filter_map(|(position, id)| Some((position, (entries.get(id)?.last_used_ms(), *id))))
+        .min_by_key(|(_, recency)| *recency)
         .map(|(position, _)| position)
 }
 
@@ -484,6 +487,31 @@ mod tests {
         assert_eq!(registry.len(), 1);
         // Removing it again is not an error; a session ends only once.
         assert_eq!(registry.remove_session(&session), 0);
+    }
+
+    #[test]
+    fn plans_made_in_the_same_millisecond_go_oldest_first() {
+        let registry = registry_with(|config| config.limits.max_transfers_per_session = 3);
+        let session = [1u8; 16];
+        // Two batches at the limit, all at one instant: the second must
+        // replace the first whole, never itself.
+        let insert = || {
+            registry
+                .insert_at(session, dataset(8), layout(8), 5)
+                .unwrap()
+        };
+        let first: Vec<_> = (0..3).map(|_| insert()).collect();
+        let second: Vec<_> = (0..3).map(|_| insert()).collect();
+        for entry in &second {
+            registry
+                .fetch(entry.request_id(), entry.ticket(), &session)
+                .expect("a plan of the newest batch");
+        }
+        for entry in &first {
+            assert!(registry
+                .fetch(entry.request_id(), entry.ticket(), &session)
+                .is_err());
+        }
     }
 
     #[test]
