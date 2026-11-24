@@ -399,6 +399,18 @@ class ArrayProxy:
         self, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
     ) -> Any:
         """``(wire kwargs, result cells, ddof)`` for the server, or _LOCAL."""
+        spec = self._reduction_spec(func, args, kwargs)
+        return _LOCAL if spec is _LOCAL else self._sized(spec)
+
+    def _reduction_spec(
+        self, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> Any:
+        """``(wire kwargs, reduced axes, result itemsize, ddof)``, or _LOCAL.
+
+        It depends on the rank and type alone, so reduce_many works it out once
+        rather than per selection, where binding and probing cost more than the
+        round trip saved.
+        """
         try:
             params = dict(inspect.signature(func).bind(*args, **kwargs).arguments)
         except TypeError:
@@ -422,9 +434,6 @@ class ArrayProxy:
         else:
             axes = axis if isinstance(axis, tuple) else (axis,)
             reduced = {operator.index(a) % self.ndim for a in axes}
-        cells = math.prod(n for d, n in enumerate(self.shape) if d not in reduced)
-        if cells * probe.dtype.itemsize > _INLINE_LIMIT:
-            return _LOCAL
 
         wire: dict[str, Any] = {}
         if axis is not None:
@@ -438,6 +447,14 @@ class ArrayProxy:
         ddof = params.get("ddof", 0)
         if "ddof" in params:
             wire["ddof"] = int(ddof) if isinstance(ddof, (int, np.integer)) else float(ddof)
+        return wire, reduced, probe.dtype.itemsize, ddof
+
+    def _sized(self, spec: tuple[dict[str, Any], set[int], int, Any]) -> Any:
+        """``(wire kwargs, result cells, ddof)`` for this shape, or _LOCAL past the inline limit."""
+        wire, reduced, itemsize, ddof = spec
+        cells = math.prod(n for d, n in enumerate(self.shape) if d not in reduced)
+        if cells * itemsize > _INLINE_LIMIT:
+            return _LOCAL
         return wire, cells, ddof
 
     def _reduced(
@@ -469,7 +486,13 @@ class ArrayProxy:
         if name is None:
             raise ValueError(f"{getattr(func, '__name__', func)!r} is not computed on the server")
         views = [self.view[key] for key in keys]
-        requests = [view._reduction(func, (view,), kwargs) for view in views]
+        specs: dict[int, Any] = {}
+        for view in views:
+            if view.ndim not in specs:
+                specs[view.ndim] = view._reduction_spec(func, (view,), kwargs)
+        if any(spec is _LOCAL for spec in specs.values()):
+            raise ValueError(f"np.{name} with {kwargs} cannot be computed on the server")
+        requests = [view._sized(specs[view.ndim]) for view in views]
         if any(r is _LOCAL for r in requests):
             raise ValueError(f"np.{name} with {kwargs} cannot be computed on the server")
         wire = requests[0][0] if requests else {}
