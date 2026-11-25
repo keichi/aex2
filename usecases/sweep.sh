@@ -10,6 +10,8 @@
 # Usage: SERVER=192.168.100.207 CLIENT=192.168.101.235 usecases/sweep.sh [label...]
 #   Labels pick conditions from the list below; none runs them all. SCRIPTS picks
 #   the use cases, e.g. SCRIPTS=oisst/oisst_opendap.py with THREDDS up on the server.
+#   RTTS and RATES replace the list with their product, e.g.
+#   RTTS="0 20" RATES="none 1gbit" runs rtt0-none, rtt0-1gbit, rtt20-none, rtt20-1gbit.
 
 set -euo pipefail
 
@@ -26,6 +28,14 @@ CONDITIONS=(
     "rtt50-1g 50 1gbit"
     "rtt50-100m 50 100mbit"
 )
+if [ -n "${RTTS:-}" ]; then
+    CONDITIONS=()
+    for r in $RTTS; do
+        for b in $RATES; do
+            CONDITIONS+=("rtt$r-$b $r $( [ "$b" = none ] && echo - || echo "$b" )")
+        done
+    done
+fi
 
 trap restore EXIT
 set_buffers tuned
