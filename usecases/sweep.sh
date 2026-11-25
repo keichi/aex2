@@ -8,7 +8,8 @@
 # after idle measure the kernel, not the use case.
 #
 # Usage: SERVER=192.168.100.207 CLIENT=192.168.101.235 usecases/sweep.sh [label...]
-#   Labels pick conditions from the list below; none runs them all.
+#   Labels pick conditions from the list below; none runs them all. SCRIPTS picks
+#   the use cases, e.g. SCRIPTS=oisst/oisst_opendap.py with THREDDS up on the server.
 
 set -euo pipefail
 
@@ -36,7 +37,7 @@ for c in "${CONDITIONS[@]}"; do
     fi
     [ "$rate" = - ] && rate=""
     set_rtt_rate "$rtt" "$rate"
-    for script in sdrbench/sampling_aex.py sdrbench/isosurface_aex.py oisst/oisst_aex.py; do
+    for script in ${SCRIPTS:-sdrbench/sampling_aex.py sdrbench/isosurface_aex.py oisst/oisst_aex.py}; do
         flush_metrics
         echo "== $label $script"
         "$PY" "$ROOT/usecases/$script" "$URL" "$label"
