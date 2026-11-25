@@ -687,7 +687,8 @@ impl Client {
         let mut decode = Duration::ZERO;
         while !remote.is_empty() {
             let spec = FetchSpec {
-                credit: self.config.credit,
+                // Credit counts full chunks; small plans fill the same bytes.
+                window: u64::from(self.config.credit.max(1)).saturating_mul(chunk_bytes),
                 max_retries: self.config.max_retries,
             };
             let mut parts = Vec::with_capacity(remote.len());

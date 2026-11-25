@@ -33,9 +33,10 @@ pub struct ClientConfig {
     pub max_message_bytes: usize,
     /// Bytes one fetch asks for; 0 follows the server's recommendation.
     pub chunk_bytes: u64,
-    /// Fetches one connection may have outstanding at once. Deeper hides more
-    /// of the round trip on a long link, at the cost of more data to drain if
-    /// the transfer is abandoned.
+    /// Full chunks one connection may have outstanding at once; smaller chunks
+    /// go out until they add up to as many bytes. Deeper hides more of the
+    /// round trip on a long link, at the cost of more data to drain if the
+    /// transfer is abandoned.
     pub credit: u32,
     /// How many times a chunk may be fetched again before the transfer fails.
     pub max_retries: u32,

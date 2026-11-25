@@ -3,8 +3,8 @@
 //! The connections are opened with the session and kept. A transfer puts its
 //! chunks on one queue and starts a thread per connection it needs; each thread
 //! takes the next chunk whenever it has room, so a slow connection simply ends
-//! up carrying less (work stealing). Room is the credit: fetches a connection
-//! may have outstanding.
+//! up carrying less (work stealing). Room is the window: bytes a connection
+//! may have asked for and not yet received.
 //!
 //! The connection carries no state past the handshake, which is what makes
 //! recovery simple: a chunk is asked for by its position in the logical byte
@@ -236,19 +236,21 @@ impl DataConn {
     }
 }
 
-/// How many fetches one connection may have out: `credit`, but no more than
-/// its share of what is left, so that a transfer smaller than every
-/// connection's full credit is still spread over all of them. That matters
-/// when the server compresses, since then each connection is a core.
-fn fair_credit(credit: usize, remaining: usize, live: usize) -> usize {
-    credit.min(remaining.div_ceil(live.max(1))).max(1)
+/// How many bytes one connection may have out: `window`, but no more than its
+/// share of what is left, so that a transfer smaller than every connection's
+/// full window is still spread over all of them. That matters when the server
+/// compresses, since then each connection is a core.
+fn fair_window(window: u64, remaining: u64, live: usize) -> u64 {
+    window.min(remaining.div_ceil(live.max(1) as u64))
 }
 
 /// How the pool runs one batch of transfers.
 #[derive(Debug, Clone, Copy)]
 pub struct FetchSpec {
-    /// Fetches one connection may have outstanding.
-    pub credit: u32,
+    /// Bytes one connection may have asked for and not yet received. In bytes
+    /// rather than fetches, so that many small chunks (a gather of small
+    /// blocks) keep as much on a long link as a few large ones.
+    pub window: u64,
     /// Times one chunk may be fetched again before the transfer fails.
     pub max_retries: u32,
 }
@@ -362,6 +364,7 @@ impl DataPool {
             parts: &parts,
             state: Mutex::new(State {
                 remaining: queue.len(),
+                remaining_bytes: queue.iter().map(|c| c.len).sum(),
                 queue,
                 live: used,
                 retries: 0,
@@ -447,6 +450,8 @@ struct State {
     queue: VecDeque<Chunk>,
     /// Chunks not yet complete, whether queued or in flight.
     remaining: usize,
+    /// Their bytes.
+    remaining_bytes: u64,
     /// Threads still working, this one included.
     live: usize,
     retries: u32,
@@ -538,7 +543,7 @@ impl Transfer<'_> {
                     // could find the range still claimed.
                     drop(slice);
                     // Only the oldest was being answered; the rest were just
-                    // queued behind it, and deeper credit must not make a
+                    // queued behind it, and a deeper window must not make a
                     // break more likely to fail the transfer.
                     exhausted |= !self.retry(chunk, i == oldest);
                 }
@@ -560,16 +565,20 @@ impl Transfer<'_> {
         conn: &mut DataConn,
         flight: &mut VecDeque<InFlight<'s>>,
     ) -> Result<bool> {
-        let credit = self.spec.credit.max(1) as usize;
         let mut fresh: VecDeque<Chunk> = {
             let mut state = self.lock();
             loop {
                 let mut fresh = VecDeque::new();
                 if state.error.is_none() {
-                    let credit = fair_credit(credit, state.remaining, state.live);
-                    while flight.len() + fresh.len() < credit {
+                    let window = fair_window(self.spec.window, state.remaining_bytes, state.live);
+                    let mut out: u64 = flight.iter().map(|f| f.chunk.len - f.received).sum();
+                    // At least one fetch, or a connection with chunks left would stall.
+                    while out < window || (flight.is_empty() && fresh.is_empty()) {
                         match state.queue.pop_front() {
-                            Some(chunk) => fresh.push_back(chunk),
+                            Some(chunk) => {
+                                out += chunk.len;
+                                fresh.push_back(chunk);
+                            }
                             None => break,
                         }
                     }
@@ -635,8 +644,9 @@ impl Transfer<'_> {
                     .fetch_add(decode.as_nanos() as u64, Ordering::Relaxed);
                 front.received += header.logical_len;
                 if front.received >= front.chunk.len {
+                    let len = front.chunk.len;
                     flight.pop_front();
-                    self.complete();
+                    self.complete(len);
                 }
             }
             FrameType::Error => {
@@ -670,9 +680,10 @@ impl Transfer<'_> {
         Ok(true)
     }
 
-    fn complete(&self) {
+    fn complete(&self, len: u64) {
         let mut state = self.lock();
         state.remaining -= 1;
+        state.remaining_bytes -= len;
         if state.remaining == 0 {
             drop(state);
             self.wake.notify_all();
@@ -728,12 +739,11 @@ mod tests {
 
     #[test]
     fn a_small_transfer_is_spread_over_every_connection() {
-        // 24 chunks over 8 connections at credit 16: 3 each, not 16 + 8.
-        assert_eq!(fair_credit(16, 24, 8), 3);
-        // A large one keeps the full credit.
-        assert_eq!(fair_credit(16, 1000, 8), 16);
-        // Never zero, or a connection with chunks left would stall.
-        assert_eq!(fair_credit(16, 1, 8), 1);
-        assert_eq!(fair_credit(16, 0, 0), 1);
+        // 24 bytes over 8 connections with a 16-byte window: 3 each, not 16 + 8.
+        assert_eq!(fair_window(16, 24, 8), 3);
+        // A large one keeps the full window.
+        assert_eq!(fair_window(16, 1000, 8), 16);
+        assert_eq!(fair_window(16, 1, 8), 1);
+        assert_eq!(fair_window(16, 0, 0), 0);
     }
 }
