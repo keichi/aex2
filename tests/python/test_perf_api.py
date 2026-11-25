@@ -224,12 +224,15 @@ def test_stats_count_what_was_transferred(client, ds_paths):
     arr[0]
     after = client.stats()
     assert after["bytes"] == 100 * 200 * 4 + 200 * 4
+    # The row came back inline, off the data plane.
+    assert after["wire_bytes"] == 100 * 200 * 4
     assert after["chunks"] >= 1
     assert after["elapsed"] > 0
     assert after["throughput_mibps"] > 0
     assert after["rtt_ms"] <= before["rtt_ms"]
     assert set(after) == {
         "bytes",
+        "wire_bytes",
         "elapsed",
         "throughput_mibps",
         "streams",

@@ -416,6 +416,7 @@ impl Client {
         let stats = self.get()?.stats();
         let dict = PyDict::new(py);
         dict.set_item("bytes", stats.bytes)?;
+        dict.set_item("wire_bytes", stats.wire_bytes)?;
         dict.set_item("elapsed", stats.elapsed.as_secs_f64())?;
         dict.set_item("throughput_mibps", stats.throughput_mib_per_sec())?;
         dict.set_item("streams", stats.streams)?;

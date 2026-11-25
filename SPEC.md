@@ -1597,9 +1597,12 @@ data = view[0:1000]
 
 # 5. 転送統計 (ベンチマーク・チューニング用)
 client.stats()
-# {'bytes': 1073741824, 'elapsed': 0.83, 'throughput_mibps': 1233.4,
-#  'streams': 4, 'chunks': 256, 'retries': 0, 'rtt_ms': 0.08}
+# {'bytes': 1073741824, 'wire_bytes': 1073741824, 'elapsed': 0.83,
+#  'throughput_mibps': 1233.4, 'streams': 4, 'chunks': 256, 'retries': 0, 'rtt_ms': 0.08}
 ```
+
+`bytes` は届けた配列の大きさ、`wire_bytes` はデータプレーンを実際に流れたペイロードで、
+圧縮した転送では小さくなり、inline で返った分は含まない。
 
 `np.s_` を受け付けるため、`read_into` / `gather` / `get_async` は `__getitem__` と同じキー形式を取る。
 
