@@ -1,0 +1,236 @@
+[
+ {
+  "field": "nyx-logrho",
+  "block": null,
+  "target": 1.0,
+  "n_blocks": 1,
+  "bytes": 536870912,
+  "seconds": 3.656190109439194,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 4,
+  "target": 0.001,
+  "n_blocks": 2097,
+  "bytes": 536832,
+  "seconds": 1.0565450582653284,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 4,
+  "target": 0.01,
+  "n_blocks": 20972,
+  "bytes": 5368832,
+  "seconds": 1.6264815470203757,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 4,
+  "target": 0.1,
+  "n_blocks": 209715,
+  "bytes": 53687040,
+  "seconds": 9.652658962644637,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 8,
+  "target": 0.001,
+  "n_blocks": 262,
+  "bytes": 536576,
+  "seconds": 0.11542460694909096,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 8,
+  "target": 0.01,
+  "n_blocks": 2621,
+  "bytes": 5367808,
+  "seconds": 0.6340926177799702,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 8,
+  "target": 0.1,
+  "n_blocks": 26214,
+  "bytes": 53686272,
+  "seconds": 6.010612523183227,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 16,
+  "target": 0.001,
+  "n_blocks": 33,
+  "bytes": 540672,
+  "seconds": 0.10780525766313076,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 16,
+  "target": 0.01,
+  "n_blocks": 328,
+  "bytes": 5373952,
+  "seconds": 0.5590890031307936,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 16,
+  "target": 0.1,
+  "n_blocks": 3277,
+  "bytes": 53690368,
+  "seconds": 5.669677968136966,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 32,
+  "target": 0.001,
+  "n_blocks": 4,
+  "bytes": 524288,
+  "seconds": 0.2046124367043376,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 32,
+  "target": 0.01,
+  "n_blocks": 41,
+  "bytes": 5373952,
+  "seconds": 0.22571267653256655,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 32,
+  "target": 0.1,
+  "n_blocks": 410,
+  "bytes": 53739520,
+  "seconds": 1.6485787378624082,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": null,
+  "target": 1.0,
+  "n_blocks": 1,
+  "bytes": 905969664,
+  "seconds": 4.419934068806469,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 4,
+  "target": 0.001,
+  "n_blocks": 579,
+  "bytes": 3001536,
+  "seconds": 0.3778213458135724,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 4,
+  "target": 0.01,
+  "n_blocks": 5791,
+  "bytes": 30020544,
+  "seconds": 3.408469730988145,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 4,
+  "target": 0.1,
+  "n_blocks": 57914,
+  "bytes": 300226176,
+  "seconds": 33.322153221815825,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 8,
+  "target": 0.001,
+  "n_blocks": 72,
+  "bytes": 1728000,
+  "seconds": 0.32520971167832613,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 8,
+  "target": 0.01,
+  "n_blocks": 724,
+  "bytes": 17376000,
+  "seconds": 1.4375514397397637,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 8,
+  "target": 0.1,
+  "n_blocks": 7239,
+  "bytes": 173736000,
+  "seconds": 13.736194104887545,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 16,
+  "target": 0.001,
+  "n_blocks": 9,
+  "bytes": 1259712,
+  "seconds": 0.31255188398063183,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 16,
+  "target": 0.01,
+  "n_blocks": 90,
+  "bytes": 12597120,
+  "seconds": 0.9934490602463484,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 16,
+  "target": 0.1,
+  "n_blocks": 905,
+  "bytes": 126671040,
+  "seconds": 7.547505157068372,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 32,
+  "target": 0.001,
+  "n_blocks": 1,
+  "bytes": 943296,
+  "seconds": 0.6111626494675875,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 32,
+  "target": 0.01,
+  "n_blocks": 11,
+  "bytes": 10376256,
+  "seconds": 0.6526053920388222,
+  "label": "rtt100-2gbit"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 32,
+  "target": 0.1,
+  "n_blocks": 113,
+  "bytes": 106592448,
+  "seconds": 1.6714489301666617,
+  "label": "rtt100-2gbit"
+ }
+]
