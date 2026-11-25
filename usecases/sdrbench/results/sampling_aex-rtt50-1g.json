@@ -1,0 +1,236 @@
+[
+ {
+  "field": "nyx-logrho",
+  "block": null,
+  "target": 1.0,
+  "n_blocks": 1,
+  "bytes": 536870912,
+  "seconds": 5.239888777025044,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 4,
+  "target": 0.001,
+  "n_blocks": 2097,
+  "bytes": 536832,
+  "seconds": 0.5058300364762545,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 4,
+  "target": 0.01,
+  "n_blocks": 20972,
+  "bytes": 5368832,
+  "seconds": 0.8522250475361943,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 4,
+  "target": 0.1,
+  "n_blocks": 209715,
+  "bytes": 53687040,
+  "seconds": 7.469364150427282,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 8,
+  "target": 0.001,
+  "n_blocks": 262,
+  "bytes": 536576,
+  "seconds": 0.06798794120550156,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 8,
+  "target": 0.01,
+  "n_blocks": 2621,
+  "bytes": 5367808,
+  "seconds": 0.4123168829828501,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 8,
+  "target": 0.1,
+  "n_blocks": 26214,
+  "bytes": 53686272,
+  "seconds": 3.9577378733083606,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 16,
+  "target": 0.001,
+  "n_blocks": 33,
+  "bytes": 540672,
+  "seconds": 0.060200149193406105,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 16,
+  "target": 0.01,
+  "n_blocks": 328,
+  "bytes": 5373952,
+  "seconds": 0.32124450895935297,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 16,
+  "target": 0.1,
+  "n_blocks": 3277,
+  "bytes": 53690368,
+  "seconds": 3.230662546120584,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 32,
+  "target": 0.001,
+  "n_blocks": 4,
+  "bytes": 524288,
+  "seconds": 0.10712299309670925,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 32,
+  "target": 0.01,
+  "n_blocks": 41,
+  "bytes": 5373952,
+  "seconds": 0.14833066798746586,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "nyx-logrho",
+  "block": 32,
+  "target": 0.1,
+  "n_blocks": 410,
+  "bytes": 53739520,
+  "seconds": 1.1762415077537298,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": null,
+  "target": 1.0,
+  "n_blocks": 1,
+  "bytes": 905969664,
+  "seconds": 7.904680838808417,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 4,
+  "target": 0.001,
+  "n_blocks": 579,
+  "bytes": 3001536,
+  "seconds": 0.23726671747863293,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 4,
+  "target": 0.01,
+  "n_blocks": 5791,
+  "bytes": 30020544,
+  "seconds": 2.1488554161041975,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 4,
+  "target": 0.1,
+  "n_blocks": 57914,
+  "bytes": 300226176,
+  "seconds": 21.169583942741156,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 8,
+  "target": 0.001,
+  "n_blocks": 72,
+  "bytes": 1728000,
+  "seconds": 0.18196839187294245,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 8,
+  "target": 0.01,
+  "n_blocks": 724,
+  "bytes": 17376000,
+  "seconds": 0.9000099757686257,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 8,
+  "target": 0.1,
+  "n_blocks": 7239,
+  "bytes": 173736000,
+  "seconds": 8.656003057025373,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 16,
+  "target": 0.001,
+  "n_blocks": 9,
+  "bytes": 1259712,
+  "seconds": 0.166902219876647,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 16,
+  "target": 0.01,
+  "n_blocks": 90,
+  "bytes": 12597120,
+  "seconds": 0.5937950182706118,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 16,
+  "target": 0.1,
+  "n_blocks": 905,
+  "bytes": 126671040,
+  "seconds": 4.737021176144481,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 32,
+  "target": 0.001,
+  "n_blocks": 1,
+  "bytes": 943296,
+  "seconds": 0.3157335100695491,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 32,
+  "target": 0.01,
+  "n_blocks": 11,
+  "bytes": 10376256,
+  "seconds": 0.396727547980845,
+  "label": "rtt50-1g"
+ },
+ {
+  "field": "miranda-QR",
+  "block": 32,
+  "target": 0.1,
+  "n_blocks": 113,
+  "bytes": 106592448,
+  "seconds": 1.5203564511612058,
+  "label": "rtt50-1g"
+ }
+]

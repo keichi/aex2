@@ -1,0 +1,224 @@
+== native sdrbench/sampling_aex.py
+nyx-logrho whole 0.15s
+nyx-logrho b= 4 f=1e-03 n=  2097 0.0010 of bytes 0.055s (38465 blocks/s per field)
+nyx-logrho b= 4 f=1e-02 n= 20972 0.0100 of bytes 0.470s (44626 blocks/s per field)
+nyx-logrho b= 4 f=1e-01 n=209715 0.1000 of bytes 5.017s (41801 blocks/s per field)
+nyx-logrho b= 8 f=1e-03 n=   262 0.0010 of bytes 0.017s (15484 blocks/s per field)
+nyx-logrho b= 8 f=1e-02 n=  2621 0.0100 of bytes 0.147s (17881 blocks/s per field)
+nyx-logrho b= 8 f=1e-01 n= 26214 0.1000 of bytes 1.287s (20369 blocks/s per field)
+nyx-logrho b=16 f=1e-03 n=    33 0.0010 of bytes 0.005s (6184 blocks/s per field)
+nyx-logrho b=16 f=1e-02 n=   328 0.0100 of bytes 0.051s (6411 blocks/s per field)
+nyx-logrho b=16 f=1e-01 n=  3277 0.1000 of bytes 0.503s (6513 blocks/s per field)
+nyx-logrho b=32 f=1e-03 n=     4 0.0010 of bytes 0.002s (1791 blocks/s per field)
+nyx-logrho b=32 f=1e-02 n=    41 0.0100 of bytes 0.005s (8544 blocks/s per field)
+nyx-logrho b=32 f=1e-01 n=   410 0.1001 of bytes 0.048s (8468 blocks/s per field)
+miranda-QR whole 0.67s
+miranda-QR b= 4 f=1e-03 n=   579 0.0033 of bytes 0.065s (8957 blocks/s per field)
+miranda-QR b= 4 f=1e-02 n=  5791 0.0331 of bytes 0.593s (9773 blocks/s per field)
+miranda-QR b= 4 f=1e-01 n= 57914 0.3314 of bytes 5.956s (9724 blocks/s per field)
+miranda-QR b= 8 f=1e-03 n=    72 0.0019 of bytes 0.018s (4045 blocks/s per field)
+miranda-QR b= 8 f=1e-02 n=   724 0.0192 of bytes 0.162s (4475 blocks/s per field)
+miranda-QR b= 8 f=1e-01 n=  7239 0.1918 of bytes 1.534s (4720 blocks/s per field)
+miranda-QR b=16 f=1e-03 n=     9 0.0014 of bytes 0.007s (1296 blocks/s per field)
+miranda-QR b=16 f=1e-02 n=    90 0.0139 of bytes 0.045s (1996 blocks/s per field)
+miranda-QR b=16 f=1e-01 n=   905 0.1398 of bytes 0.449s (2018 blocks/s per field)
+miranda-QR b=32 f=1e-03 n=     1 0.0010 of bytes 0.004s (223 blocks/s per field)
+miranda-QR b=32 f=1e-02 n=    11 0.0115 of bytes 0.008s (1328 blocks/s per field)
+miranda-QR b=32 f=1e-01 n=   113 0.1177 of bytes 0.055s (2064 blocks/s per field)
+== native sdrbench/isosurface_aex.py
+nyx-logrho whole 0.11s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=1.22s total=2.09s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=1.49s total=2.91s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=0.88s total=1.70s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=0.63s total=1.91s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=0.24s total=1.32s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.18s total=1.70s tris=4861218
+isabel-QVAPOR whole 0.02s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.08s total=0.16s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.07s total=0.18s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.06s total=0.13s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.03s total=0.13s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.02s total=0.11s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.01s total=0.13s tris=437688
+miranda-density whole 0.05s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=0.59s total=0.95s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.33s total=0.66s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=0.28s total=0.58s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.07s total=0.34s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=0.05s total=0.36s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.02s total=0.31s tris=1084366
+== native oisst/oisst_aex.py
+reduce {"nino_s": 1.166964284144342, "monthly_s": 1.9896573992446065, "analyse_s": 7.781346936710179, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 1.471547986380756, "analyse_s": 7.717709671705961, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 10.307908803224564, "analyse_s": 7.368685529567301, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt10 sdrbench/sampling_aex.py
+nyx-logrho whole 0.19s
+nyx-logrho b= 4 f=1e-03 n=  2097 0.0010 of bytes 0.128s (16442 blocks/s per field)
+nyx-logrho b= 4 f=1e-02 n= 20972 0.0100 of bytes 0.491s (42738 blocks/s per field)
+nyx-logrho b= 4 f=1e-01 n=209715 0.1000 of bytes 4.828s (43440 blocks/s per field)
+nyx-logrho b= 8 f=1e-03 n=   262 0.0010 of bytes 0.024s (11046 blocks/s per field)
+nyx-logrho b= 8 f=1e-02 n=  2621 0.0100 of bytes 0.169s (15478 blocks/s per field)
+nyx-logrho b= 8 f=1e-01 n= 26214 0.1000 of bytes 1.687s (15538 blocks/s per field)
+nyx-logrho b=16 f=1e-03 n=    33 0.0010 of bytes 0.016s (2060 blocks/s per field)
+nyx-logrho b=16 f=1e-02 n=   328 0.0100 of bytes 0.102s (3217 blocks/s per field)
+nyx-logrho b=16 f=1e-01 n=  3277 0.1000 of bytes 1.024s (3202 blocks/s per field)
+nyx-logrho b=32 f=1e-03 n=     4 0.0010 of bytes 0.023s (172 blocks/s per field)
+nyx-logrho b=32 f=1e-02 n=    41 0.0100 of bytes 0.025s (1609 blocks/s per field)
+nyx-logrho b=32 f=1e-01 n=   410 0.1001 of bytes 0.187s (2192 blocks/s per field)
+miranda-QR whole 0.19s
+miranda-QR b= 4 f=1e-03 n=   579 0.0033 of bytes 0.094s (6137 blocks/s per field)
+miranda-QR b= 4 f=1e-02 n=  5791 0.0331 of bytes 0.835s (6932 blocks/s per field)
+miranda-QR b= 4 f=1e-01 n= 57914 0.3314 of bytes 8.486s (6824 blocks/s per field)
+miranda-QR b= 8 f=1e-03 n=    72 0.0019 of bytes 0.048s (1504 blocks/s per field)
+miranda-QR b= 8 f=1e-02 n=   724 0.0192 of bytes 0.290s (2498 blocks/s per field)
+miranda-QR b= 8 f=1e-01 n=  7239 0.1918 of bytes 2.770s (2613 blocks/s per field)
+miranda-QR b=16 f=1e-03 n=     9 0.0014 of bytes 0.037s (242 blocks/s per field)
+miranda-QR b=16 f=1e-02 n=    90 0.0139 of bytes 0.142s (633 blocks/s per field)
+miranda-QR b=16 f=1e-01 n=   905 0.1398 of bytes 1.092s (829 blocks/s per field)
+miranda-QR b=32 f=1e-03 n=     1 0.0010 of bytes 0.068s (15 blocks/s per field)
+miranda-QR b=32 f=1e-02 n=    11 0.0115 of bytes 0.072s (153 blocks/s per field)
+miranda-QR b=32 f=1e-01 n=   113 0.1177 of bytes 0.171s (662 blocks/s per field)
+== rtt10 sdrbench/isosurface_aex.py
+nyx-logrho whole 0.17s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=1.90s total=2.76s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=2.43s total=3.86s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=2.39s total=3.19s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=1.51s total=2.78s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=0.99s total=2.06s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=1.00s total=2.53s tris=4861218
+isabel-QVAPOR whole 0.13s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.18s total=0.26s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.13s total=0.24s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.24s total=0.32s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.09s total=0.19s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.16s total=0.25s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.07s total=0.19s tris=437688
+miranda-density whole 0.20s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=1.03s total=1.39s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.69s total=1.02s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=0.87s total=1.18s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.17s total=0.44s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=0.25s total=0.57s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.06s total=0.36s tris=1084366
+== rtt10 oisst/oisst_aex.py
+reduce {"nino_s": 1.4520733524113894, "monthly_s": 3.4348294623196125, "analyse_s": 7.700752453878522, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 6.85895399004221, "analyse_s": 7.688680988736451, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 15.481687766499817, "analyse_s": 7.866437675431371, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt50-1g sdrbench/sampling_aex.py
+nyx-logrho whole 5.24s
+nyx-logrho b= 4 f=1e-03 n=  2097 0.0010 of bytes 0.506s (4146 blocks/s per field)
+nyx-logrho b= 4 f=1e-02 n= 20972 0.0100 of bytes 0.852s (24609 blocks/s per field)
+nyx-logrho b= 4 f=1e-01 n=209715 0.1000 of bytes 7.469s (28077 blocks/s per field)
+nyx-logrho b= 8 f=1e-03 n=   262 0.0010 of bytes 0.068s (3854 blocks/s per field)
+nyx-logrho b= 8 f=1e-02 n=  2621 0.0100 of bytes 0.412s (6357 blocks/s per field)
+nyx-logrho b= 8 f=1e-01 n= 26214 0.1000 of bytes 3.958s (6623 blocks/s per field)
+nyx-logrho b=16 f=1e-03 n=    33 0.0010 of bytes 0.060s (548 blocks/s per field)
+nyx-logrho b=16 f=1e-02 n=   328 0.0100 of bytes 0.321s (1021 blocks/s per field)
+nyx-logrho b=16 f=1e-01 n=  3277 0.1000 of bytes 3.231s (1014 blocks/s per field)
+nyx-logrho b=32 f=1e-03 n=     4 0.0010 of bytes 0.107s (37 blocks/s per field)
+nyx-logrho b=32 f=1e-02 n=    41 0.0100 of bytes 0.148s (276 blocks/s per field)
+nyx-logrho b=32 f=1e-01 n=   410 0.1001 of bytes 1.176s (349 blocks/s per field)
+miranda-QR whole 7.90s
+miranda-QR b= 4 f=1e-03 n=   579 0.0033 of bytes 0.237s (2440 blocks/s per field)
+miranda-QR b= 4 f=1e-02 n=  5791 0.0331 of bytes 2.149s (2695 blocks/s per field)
+miranda-QR b= 4 f=1e-01 n= 57914 0.3314 of bytes 21.170s (2736 blocks/s per field)
+miranda-QR b= 8 f=1e-03 n=    72 0.0019 of bytes 0.182s (396 blocks/s per field)
+miranda-QR b= 8 f=1e-02 n=   724 0.0192 of bytes 0.900s (804 blocks/s per field)
+miranda-QR b= 8 f=1e-01 n=  7239 0.1918 of bytes 8.656s (836 blocks/s per field)
+miranda-QR b=16 f=1e-03 n=     9 0.0014 of bytes 0.167s (54 blocks/s per field)
+miranda-QR b=16 f=1e-02 n=    90 0.0139 of bytes 0.594s (152 blocks/s per field)
+miranda-QR b=16 f=1e-01 n=   905 0.1398 of bytes 4.737s (191 blocks/s per field)
+miranda-QR b=32 f=1e-03 n=     1 0.0010 of bytes 0.316s (3 blocks/s per field)
+miranda-QR b=32 f=1e-02 n=    11 0.0115 of bytes 0.397s (28 blocks/s per field)
+miranda-QR b=32 f=1e-01 n=   113 0.1177 of bytes 1.520s (74 blocks/s per field)
+== rtt50-1g sdrbench/isosurface_aex.py
+nyx-logrho whole 5.23s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=4.47s total=5.33s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=5.81s total=7.21s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=8.81s total=9.63s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=5.10s total=6.38s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=6.43s total=7.51s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=4.65s total=6.29s tris=4861218
+isabel-QVAPOR whole 1.76s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.57s total=0.65s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.38s total=0.49s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.96s total=1.03s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.35s total=0.45s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.83s total=0.92s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.34s total=0.46s tris=437688
+miranda-density whole 4.06s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=2.99s total=3.34s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=2.06s total=2.38s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=3.51s total=3.81s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.55s total=0.82s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=2.25s total=2.56s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.26s total=0.56s tris=1084366
+== rtt50-1g oisst/oisst_aex.py
+reduce {"nino_s": 1.5211496334522963, "monthly_s": 9.432828655466437, "analyse_s": 9.184071358293295, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 82.40818735025823, "analyse_s": 7.911788336932659, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 38.43662176001817, "analyse_s": 8.044596526771784, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt50-100m sdrbench/sampling_aex.py
+nyx-logrho whole 45.19s
+nyx-logrho b= 4 f=1e-03 n=  2097 0.0010 of bytes 0.480s (4370 blocks/s per field)
+nyx-logrho b= 4 f=1e-02 n= 20972 0.0100 of bytes 1.353s (15504 blocks/s per field)
+nyx-logrho b= 4 f=1e-01 n=209715 0.1000 of bytes 12.678s (16541 blocks/s per field)
+nyx-logrho b= 8 f=1e-03 n=   262 0.0010 of bytes 0.109s (2410 blocks/s per field)
+nyx-logrho b= 8 f=1e-02 n=  2621 0.0100 of bytes 0.829s (3162 blocks/s per field)
+nyx-logrho b= 8 f=1e-01 n= 26214 0.1000 of bytes 8.141s (3220 blocks/s per field)
+nyx-logrho b=16 f=1e-03 n=    33 0.0010 of bytes 0.101s (326 blocks/s per field)
+nyx-logrho b=16 f=1e-02 n=   328 0.0100 of bytes 0.650s (504 blocks/s per field)
+nyx-logrho b=16 f=1e-01 n=  3277 0.1000 of bytes 6.301s (520 blocks/s per field)
+nyx-logrho b=32 f=1e-03 n=     4 0.0010 of bytes 0.147s (27 blocks/s per field)
+nyx-logrho b=32 f=1e-02 n=    41 0.0100 of bytes 0.554s (74 blocks/s per field)
+nyx-logrho b=32 f=1e-01 n=   410 0.1001 of bytes 5.239s (78 blocks/s per field)
+miranda-QR whole 76.24s
+miranda-QR b= 4 f=1e-03 n=   579 0.0033 of bytes 0.475s (1219 blocks/s per field)
+miranda-QR b= 4 f=1e-02 n=  5791 0.0331 of bytes 4.532s (1278 blocks/s per field)
+miranda-QR b= 4 f=1e-01 n= 57914 0.3314 of bytes 44.861s (1291 blocks/s per field)
+miranda-QR b= 8 f=1e-03 n=    72 0.0019 of bytes 0.314s (230 blocks/s per field)
+miranda-QR b= 8 f=1e-02 n=   724 0.0192 of bytes 2.234s (324 blocks/s per field)
+miranda-QR b= 8 f=1e-01 n=  7239 0.1918 of bytes 21.939s (330 blocks/s per field)
+miranda-QR b=16 f=1e-03 n=     9 0.0014 of bytes 0.262s (34 blocks/s per field)
+miranda-QR b=16 f=1e-02 n=    90 0.0139 of bytes 1.549s (58 blocks/s per field)
+miranda-QR b=16 f=1e-01 n=   905 0.1398 of bytes 14.331s (63 blocks/s per field)
+miranda-QR b=32 f=1e-03 n=     1 0.0010 of bytes 0.386s (3 blocks/s per field)
+miranda-QR b=32 f=1e-02 n=    11 0.0115 of bytes 1.179s (9 blocks/s per field)
+miranda-QR b=32 f=1e-01 n=   113 0.1177 of bytes 9.561s (12 blocks/s per field)
+== rtt50-100m sdrbench/isosurface_aex.py
+nyx-logrho whole 45.18s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=9.37s total=10.24s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=8.64s total=10.05s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=17.98s total=18.79s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=9.17s total=10.45s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=27.93s total=29.05s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=9.48s total=11.03s tris=4861218
+isabel-QVAPOR whole 8.57s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.88s total=0.96s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.50s total=0.61s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=1.53s total=1.61s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.53s total=0.63s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=2.32s total=2.41s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.62s total=0.74s tris=437688
+miranda-density whole 25.50s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=6.93s total=7.29s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=2.72s total=3.05s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=9.56s total=9.87s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.82s total=1.09s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=9.34s total=9.67s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.67s total=0.98s tris=1084366
+== rtt50-100m oisst/oisst_aex.py
+reduce {"nino_s": 2.098632574081421, "monthly_s": 25.95972916763276, "analyse_s": 8.651147512719035, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 578.1151373814791, "analyse_s": 8.695242420770228, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 69.10507799126208, "analyse_s": 7.691529422998428, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0

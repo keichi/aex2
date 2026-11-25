@@ -1,0 +1,8 @@
+== native oisst/oisst_opendap.py
+{"label": "native", "open_s": 0.011624965816736221, "monthly_s": 39.92605606559664, "values_bytes": 3291340800, "oni_max": 2.6055259704589844}
+== rtt10 oisst/oisst_opendap.py
+{"label": "rtt10", "open_s": 0.05906400643289089, "monthly_s": 45.72808385640383, "values_bytes": 3291340800, "oni_max": 2.6055259704589844}
+== rtt50-1g oisst/oisst_opendap.py
+{"label": "rtt50-1g", "open_s": 0.262397981248796, "monthly_s": 130.21643675863743, "values_bytes": 3291340800, "oni_max": 2.6055259704589844}
+== rtt50-100m oisst/oisst_opendap.py
+{"label": "rtt50-100m", "open_s": 0.2609505131840706, "monthly_s": 554.5570573536679, "values_bytes": 3291340800, "oni_max": 2.6055259704589844}
