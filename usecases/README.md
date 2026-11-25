@@ -302,6 +302,7 @@ rsync で持ってくる。リポジトリのコピーの中に書くと、次�
 | ファイル | 中身 |
 |---|---|
 | `RESULTS.md` | 測定結果のまとめ (結論と表) |
+| `figdata.py` | 結果のページの図に使う小さな配列を作る (eval1 で実行) |
 | `oisst/fetch.sh` | OISST の日別ファイルを取得 |
 | `oisst/convert.py` | 日別ファイルを 1 本の `sst.npy` と `coords.npz` にする |
 | `oisst/pilot.py` | ユースケース 1 を素の numpy で通し、結果と読む量を確かめる |
