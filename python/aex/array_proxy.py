@@ -69,7 +69,7 @@ Key = tuple[Any, ...]
 # fetched), and small ones up to inline bytes that one reply carries (under half
 # the default 4 MiB message, which the server keeps for them). Small selections
 # hold no plan, so 4^3 blocks no longer cost a round trip per 64.
-_GATHER_PLANS = 64
+_GATHER_PLANS = 1024
 _GATHER_INLINE_BYTES = 1 << 20
 _GATHER_MAX = 4096
 

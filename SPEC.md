@@ -545,7 +545,9 @@ message PlanError {
 
 明示解放 RPC を置かない理由は、それが**正しさに寄与しないため**である。解放をクリティカルパスに入れれば 1 往復ぶんレイテンシが増え (§5.6.2)、クリティカルパス外に出せば「少し早く解放できる」だけの最適化になる。上の 3 つで plan 数もメモリも上から縛れており、早期解放の価値はそれに見合わない。
 
-plan エントリ自体は `Arc<dyn ArrayDataset>` と `SelectionLayout` のみで小さく、`max_transfers_per_session` (既定 64) で個数も縛られている。inline 返却 (次節) により小さい選択は plan を作らないため、対話的な利用で plan が溜まることもない。
+plan エントリ自体は `Arc<dyn ArrayDataset>` と `SelectionLayout` のみで小さく、`max_transfers_per_session` (既定 1024) で個数も縛られている。inline 返却 (次節) により小さい選択は plan を作らないため、対話的な利用で plan が溜まることもない。
+
+**上限を 1024 とする理由**: `gather` は plan を要する選択をこの数ずつ逐次に送るため、上限がそのまま WAN での往復数を決める。当初の 64 では、Nyx の等値曲面で 32³ ブロック 2,012 個を取るのに 32 回に分かれ、往復 +100 ms で 7.5 秒かかった (配列全体 512 MiB は 1.5 秒)。逐次の `gather` では、上限に達して LRU で破棄されるのは取り終えた plan だけなので、上限を上げても明示解放は要らない。代償は fancy index の plan で、展開後のインデックス (最大 `max_fancy_indices` × 8 バイト = 2 MiB) を抱えるため、最悪 1 セッション約 2 GiB になる。
 
 #### 5.6.2 小さい選択の inline 返却
 
@@ -1361,7 +1363,7 @@ max_sessions             = 64
 max_fancy_indices        = 262144   # 1 選択あたりの展開後インデックス数の上限 (§5.4)
 grpc_max_message_bytes   = 4194304  # gRPC の受信メッセージ上限
 max_streams_per_session  = 32
-max_transfers_per_session = 64
+max_transfers_per_session = 1024
 session_idle_timeout_sec = 300
 data_conn_idle_timeout_sec = 300
 transfer_ttl_sec         = 60

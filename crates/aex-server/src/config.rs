@@ -59,6 +59,10 @@ pub struct Limits {
     pub max_fancy_indices: u64,
     pub grpc_max_message_bytes: usize,
     pub max_streams_per_session: u32,
+    /// Plans one session holds; past it the least recently used goes. A gather
+    /// batch is this many plans, so it sets the round trips per block over WAN.
+    // ponytail: a fancy plan keeps its expanded indices (up to 2 MiB), so the
+    // worst case is about 2 GiB a session; cap index bytes if that bites.
     pub max_transfers_per_session: u32,
     pub session_idle_timeout_sec: u64,
     pub data_conn_idle_timeout_sec: u64,
@@ -120,7 +124,7 @@ impl Default for Limits {
             max_fancy_indices: aex_proto::convert::DEFAULT_MAX_FANCY_INDICES,
             grpc_max_message_bytes: 4 * 1024 * 1024,
             max_streams_per_session: 32,
-            max_transfers_per_session: 64,
+            max_transfers_per_session: 1024,
             session_idle_timeout_sec: 300,
             data_conn_idle_timeout_sec: 300,
             transfer_ttl_sec: 60,
