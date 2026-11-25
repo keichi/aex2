@@ -1,0 +1,174 @@
+== rtt20-none sdrbench/isosurface_aex.py
+nyx-logrho whole 0.42s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=3.82s total=4.68s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=1.87s total=3.29s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=1.94s total=2.74s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=1.20s total=2.47s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=0.65s total=1.71s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.27s total=1.79s tris=4861218
+isabel-QVAPOR whole 0.30s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.30s total=0.38s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.10s total=0.22s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.40s total=0.47s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.09s total=0.18s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.28s total=0.37s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.05s total=0.16s tris=437688
+miranda-density whole 0.32s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=1.97s total=2.32s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.45s total=0.77s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=0.76s total=1.06s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.13s total=0.39s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=0.33s total=0.64s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.06s total=0.35s tris=1084366
+== rtt20-none oisst/oisst_aex.py
+reduce {"nino_s": 1.7950501265004277, "monthly_s": 19.744592275470495, "analyse_s": 7.137213909998536, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 18.138644347898662, "analyse_s": 6.858650845475495, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 25.509490063413978, "analyse_s": 7.285743380896747, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt20-1gbit sdrbench/isosurface_aex.py
+nyx-logrho whole 4.70s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=3.86s total=4.71s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=2.10s total=3.52s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=1.99s total=2.79s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=1.33s total=2.59s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=2.69s total=3.75s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.76s total=2.29s tris=4861218
+isabel-QVAPOR whole 0.99s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.33s total=0.41s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.12s total=0.23s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.31s total=0.38s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.09s total=0.19s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.34s total=0.43s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.09s total=0.20s tris=437688
+miranda-density whole 2.65s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=2.02s total=2.37s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.50s total=0.83s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=0.99s total=1.29s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.15s total=0.42s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=0.99s total=1.30s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.10s total=0.40s tris=1084366
+== rtt20-1gbit oisst/oisst_aex.py
+reduce {"nino_s": 1.247814316302538, "monthly_s": 7.6875656032934785, "analyse_s": 6.3145014345645905, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 67.73110670689493, "analyse_s": 7.563483003526926, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 26.225785250775516, "analyse_s": 7.376182262785733, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt50-none sdrbench/isosurface_aex.py
+nyx-logrho whole 0.74s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=7.75s total=8.61s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=2.71s total=4.13s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=4.21s total=5.02s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=2.31s total=3.57s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=1.43s total=2.49s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.52s total=2.03s tris=4861218
+isabel-QVAPOR whole 0.70s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.73s total=0.81s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.21s total=0.33s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.74s total=0.81s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.18s total=0.28s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.57s total=0.66s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.11s total=0.22s tris=437688
+miranda-density whole 0.77s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=4.16s total=4.55s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.68s total=1.05s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=2.00s total=2.30s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.32s total=0.58s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=0.63s total=0.94s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.12s total=0.41s tris=1084366
+== rtt50-none oisst/oisst_aex.py
+reduce {"nino_s": 1.1524268761277199, "monthly_s": 16.289454648271203, "analyse_s": 7.193175210617483, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 35.341514251194894, "analyse_s": 7.066768371500075, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 42.0951062720269, "analyse_s": 7.108278003521264, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt50-1gbit sdrbench/isosurface_aex.py
+nyx-logrho whole 5.20s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=7.86s total=8.72s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=2.87s total=4.28s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=4.10s total=4.90s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=2.42s total=3.68s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=3.19s total=4.26s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=1.16s total=2.69s tris=4861218
+isabel-QVAPOR whole 1.80s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.65s total=0.73s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.17s total=0.29s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.65s total=0.72s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.18s total=0.29s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.81s total=0.90s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.16s total=0.28s tris=437688
+miranda-density whole 3.34s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=4.16s total=4.51s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.72s total=1.04s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=1.56s total=1.86s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.24s total=0.51s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=1.49s total=1.80s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.18s total=0.48s tris=1084366
+== rtt50-1gbit oisst/oisst_aex.py
+reduce {"nino_s": 1.4665456525981426, "monthly_s": 17.341074138879776, "analyse_s": 6.425915341824293, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 83.88163085095584, "analyse_s": 7.062072240747511, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 43.29247735906392, "analyse_s": 7.05055426619947, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt100-none sdrbench/isosurface_aex.py
+nyx-logrho whole 1.56s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=14.17s total=15.02s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=3.95s total=5.37s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=7.93s total=8.73s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=4.13s total=5.40s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=2.65s total=3.71s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.92s total=2.44s tris=4861218
+isabel-QVAPOR whole 1.42s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=1.18s total=1.27s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.27s total=0.38s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=1.74s total=1.82s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.33s total=0.43s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=1.06s total=1.15s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.21s total=0.33s tris=437688
+miranda-density whole 1.62s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=7.73s total=8.09s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=1.03s total=1.35s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=2.95s total=3.25s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.47s total=0.74s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=1.23s total=1.54s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.22s total=0.51s tris=1084366
+== rtt100-none oisst/oisst_aex.py
+reduce {"nino_s": 1.8995311092585325, "monthly_s": 22.34577458165586, "analyse_s": 7.3897746140137315, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 63.21480798535049, "analyse_s": 7.077388308010995, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 68.99805352743715, "analyse_s": 6.93318750616163, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
+== rtt100-1gbit sdrbench/isosurface_aex.py
+nyx-logrho whole 5.33s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=14.20s total=15.06s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=4.14s total=5.54s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=7.53s total=8.33s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=4.22s total=5.50s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=3.61s total=4.67s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=1.30s total=2.83s tris=4861218
+isabel-QVAPOR whole 2.50s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=1.20s total=1.28s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.27s total=0.39s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=1.34s total=1.42s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.33s total=0.43s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=1.07s total=1.16s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.24s total=0.35s tris=437688
+miranda-density whole 4.43s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=7.67s total=8.03s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=1.07s total=1.40s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=2.81s total=3.11s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.39s total=0.66s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=1.88s total=2.19s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.26s total=0.56s tris=1084366
+== rtt100-1gbit oisst/oisst_aex.py
+reduce {"nino_s": 1.4130849922075868, "monthly_s": 22.146131155081093, "analyse_s": 7.544392150826752, "data_plane_bytes": 0, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610578861120757}
+stream {"nino_s": 0.0, "monthly_s": 111.39240663126111, "analyse_s": 7.152760976925492, "data_plane_bytes": 6582681600, "oni_max": 2.6055259704589844, "eof_frac": [0.4071, 0.1414, 0.0912, 0.0374, 0.0297], "corr_pc1_nino": -0.9610579022156925}
+stream-sz {"nino_s": 0.0, "monthly_s": 69.04328018892556, "analyse_s": 7.4831517320126295, "data_plane_bytes": 6582681600, "oni_max": 2.6054134368896484, "eof_frac": [0.4072, 0.1415, 0.0913, 0.0374, 0.0297], "corr_pc1_nino": -0.9610563402204337}
+reduce angle 0.0 eof1 corr 1.0
+stream angle 0.0 eof1 corr 1.0
+stream-sz angle 0.0795 eof1 corr 1.0
