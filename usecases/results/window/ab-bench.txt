@@ -1,0 +1,62 @@
+iperf before: [SUM]   0.00-5.00   sec  99.2 GBytes   170 Gbits/sec                  receiver
+aex base rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    14382 MiB/s (120.6 Gbit/s)  best    14382  cpu  0.52 s/GiB  n=1
+aex new rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    11400 MiB/s ( 95.6 Gbit/s)  best    11400  cpu  0.52 s/GiB  n=1
+aex base rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    11456 MiB/s ( 96.1 Gbit/s)  best    11456  cpu  0.46 s/GiB  n=1
+aex new rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    13798 MiB/s (115.7 Gbit/s)  best    13798  cpu  0.54 s/GiB  n=1
+aex base rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    12312 MiB/s (103.3 Gbit/s)  best    12312  cpu  0.49 s/GiB  n=1
+aex new rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    12835 MiB/s (107.7 Gbit/s)  best    12835  cpu  0.50 s/GiB  n=1
+aex base rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    10903 MiB/s ( 91.5 Gbit/s)  best    10903  cpu  0.45 s/GiB  n=1
+aex new rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    14425 MiB/s (121.0 Gbit/s)  best    14425  cpu  0.50 s/GiB  n=1
+aex base rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median    13393 MiB/s (112.3 Gbit/s)  best    13393  cpu  0.51 s/GiB  n=1
+aex new rtt0 chunk0 chunk=0 streams=8 credit=16 step=1 median     9055 MiB/s ( 76.0 Gbit/s)  best     9055  cpu  0.66 s/GiB  n=1
+aex base rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    12653 MiB/s (106.1 Gbit/s)  best    12653  cpu  0.58 s/GiB  n=1
+aex new rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    13441 MiB/s (112.8 Gbit/s)  best    13441  cpu  0.49 s/GiB  n=1
+aex base rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    10027 MiB/s ( 84.1 Gbit/s)  best    10027  cpu  0.48 s/GiB  n=1
+aex new rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    13142 MiB/s (110.2 Gbit/s)  best    13142  cpu  0.52 s/GiB  n=1
+aex base rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    13460 MiB/s (112.9 Gbit/s)  best    13460  cpu  0.54 s/GiB  n=1
+aex new rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    10356 MiB/s ( 86.9 Gbit/s)  best    10356  cpu  0.48 s/GiB  n=1
+aex base rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    12704 MiB/s (106.6 Gbit/s)  best    12704  cpu  0.57 s/GiB  n=1
+aex new rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    11104 MiB/s ( 93.1 Gbit/s)  best    11104  cpu  0.51 s/GiB  n=1
+aex base rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    15174 MiB/s (127.3 Gbit/s)  best    15174  cpu  0.49 s/GiB  n=1
+aex new rtt0 chunk262144 chunk=262144 streams=8 credit=16 step=1 median    11558 MiB/s ( 97.0 Gbit/s)  best    11558  cpu  0.50 s/GiB  n=1
+aex base rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3316 MiB/s ( 27.8 Gbit/s)  best     3316  cpu  0.50 s/GiB  n=1
+aex new rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3361 MiB/s ( 28.2 Gbit/s)  best     3361  cpu  0.48 s/GiB  n=1
+aex base rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3408 MiB/s ( 28.6 Gbit/s)  best     3408  cpu  0.50 s/GiB  n=1
+aex new rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3380 MiB/s ( 28.4 Gbit/s)  best     3380  cpu  0.43 s/GiB  n=1
+aex base rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3264 MiB/s ( 27.4 Gbit/s)  best     3264  cpu  0.45 s/GiB  n=1
+aex new rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3401 MiB/s ( 28.5 Gbit/s)  best     3401  cpu  0.47 s/GiB  n=1
+aex base rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3337 MiB/s ( 28.0 Gbit/s)  best     3337  cpu  0.47 s/GiB  n=1
+aex new rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3270 MiB/s ( 27.4 Gbit/s)  best     3270  cpu  0.49 s/GiB  n=1
+aex base rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3292 MiB/s ( 27.6 Gbit/s)  best     3292  cpu  0.48 s/GiB  n=1
+aex new rtt50 chunk0 chunk=0 streams=8 credit=16 step=1 median     3380 MiB/s ( 28.4 Gbit/s)  best     3380  cpu  0.49 s/GiB  n=1
+aex base rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      585 MiB/s (  4.9 Gbit/s)  best      585  cpu  0.46 s/GiB  n=1
+aex new rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      584 MiB/s (  4.9 Gbit/s)  best      584  cpu  0.45 s/GiB  n=1
+aex base rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      585 MiB/s (  4.9 Gbit/s)  best      585  cpu  0.45 s/GiB  n=1
+aex new rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      584 MiB/s (  4.9 Gbit/s)  best      584  cpu  0.44 s/GiB  n=1
+aex base rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      584 MiB/s (  4.9 Gbit/s)  best      584  cpu  0.45 s/GiB  n=1
+aex new rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      586 MiB/s (  4.9 Gbit/s)  best      586  cpu  0.46 s/GiB  n=1
+aex base rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      586 MiB/s (  4.9 Gbit/s)  best      586  cpu  0.46 s/GiB  n=1
+aex new rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      582 MiB/s (  4.9 Gbit/s)  best      582  cpu  0.45 s/GiB  n=1
+aex base rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      583 MiB/s (  4.9 Gbit/s)  best      583  cpu  0.45 s/GiB  n=1
+aex new rtt50 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      585 MiB/s (  4.9 Gbit/s)  best      585  cpu  0.40 s/GiB  n=1
+aex base rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1894 MiB/s ( 15.9 Gbit/s)  best     1894  cpu  0.47 s/GiB  n=1
+aex new rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1885 MiB/s ( 15.8 Gbit/s)  best     1885  cpu  0.49 s/GiB  n=1
+aex base rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1868 MiB/s ( 15.7 Gbit/s)  best     1868  cpu  0.46 s/GiB  n=1
+aex new rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1897 MiB/s ( 15.9 Gbit/s)  best     1897  cpu  0.49 s/GiB  n=1
+aex base rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1895 MiB/s ( 15.9 Gbit/s)  best     1895  cpu  0.47 s/GiB  n=1
+aex new rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1845 MiB/s ( 15.5 Gbit/s)  best     1845  cpu  0.46 s/GiB  n=1
+aex base rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1863 MiB/s ( 15.6 Gbit/s)  best     1863  cpu  0.45 s/GiB  n=1
+aex new rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1891 MiB/s ( 15.9 Gbit/s)  best     1891  cpu  0.47 s/GiB  n=1
+aex base rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1898 MiB/s ( 15.9 Gbit/s)  best     1898  cpu  0.43 s/GiB  n=1
+aex new rtt100 chunk0 chunk=0 streams=8 credit=16 step=1 median     1907 MiB/s ( 16.0 Gbit/s)  best     1907  cpu  0.42 s/GiB  n=1
+aex base rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      296 MiB/s (  2.5 Gbit/s)  best      296  cpu  0.44 s/GiB  n=1
+aex new rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      297 MiB/s (  2.5 Gbit/s)  best      297  cpu  0.40 s/GiB  n=1
+aex base rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      296 MiB/s (  2.5 Gbit/s)  best      296  cpu  0.43 s/GiB  n=1
+aex new rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      296 MiB/s (  2.5 Gbit/s)  best      296  cpu  0.40 s/GiB  n=1
+aex base rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      296 MiB/s (  2.5 Gbit/s)  best      296  cpu  0.41 s/GiB  n=1
+aex new rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      295 MiB/s (  2.5 Gbit/s)  best      295  cpu  0.45 s/GiB  n=1
+aex base rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      295 MiB/s (  2.5 Gbit/s)  best      295  cpu  0.42 s/GiB  n=1
+aex new rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      295 MiB/s (  2.5 Gbit/s)  best      295  cpu  0.43 s/GiB  n=1
+aex base rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      296 MiB/s (  2.5 Gbit/s)  best      296  cpu  0.41 s/GiB  n=1
+aex new rtt100 chunk262144 chunk=262144 streams=8 credit=16 step=1 median      296 MiB/s (  2.5 Gbit/s)  best      296  cpu  0.45 s/GiB  n=1
+iperf after: [SUM]   0.00-5.00   sec  61.4 GBytes   105 Gbits/sec                  receiver
