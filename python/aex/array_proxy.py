@@ -80,6 +80,7 @@ _INLINE_LIMIT = 64 * 1024
 # half the server's default 4 MiB message, which it keeps for results.
 _REDUCE_BATCH = 4096
 _REDUCE_BATCH_BYTES = 2 << 20
+_REDUCE_IN_FLIGHT = 4
 
 # numpy functions the server computes, by the name it knows them by.
 _SERVER_FUNCTIONS: dict[Callable[..., Any], str] = {
@@ -496,7 +497,7 @@ class ArrayProxy:
         if any(r is _LOCAL for r in requests):
             raise ValueError(f"np.{name} with {kwargs} cannot be computed on the server")
         wire = requests[0][0] if requests else {}
-        results: list[Any] = []
+        batches: list[tuple[int, int]] = []
         start = 0
         while start < len(views):
             # Bounded by count and by result bytes, which the server's reply has
@@ -507,16 +508,29 @@ class ArrayProxy:
                 if nbytes > _REDUCE_BATCH_BYTES and end > start:
                     break
                 end += 1
-            replies = self._native.apply_functions(
-                self.handle, self.name, [v._wire_key(()) for v in views[start:end]], name, wire
+            batches.append((start, end))
+            start = end
+
+        def call(start: int, end: int) -> list[Any]:
+            keys = [v._wire_key(()) for v in views[start:end]]
+            return cast(
+                list[Any], self._native.apply_functions(self.handle, self.name, keys, name, wire)
             )
+
+        # A few batches in flight, so that over WAN they do not wait a round trip
+        # each; not more, as the server spreads each one over all its cores.
+        pending = [self._client._submit(call, *b) for b in batches[:_REDUCE_IN_FLIGHT]]
+        results: list[Any] = []
+        for k, (start, end) in enumerate(batches):
+            replies = pending[k].result()
+            if k + _REDUCE_IN_FLIGHT < len(batches):
+                pending.append(self._client._submit(call, *batches[k + _REDUCE_IN_FLIGHT]))
             for view, request, reply in zip(
                 views[start:end], requests[start:end], replies, strict=True
             ):
                 if isinstance(reply, BaseException):
                     raise reply
                 results.append(view._reduced(name, reply, request[1], request[2], stacklevel=4))
-            start = end
         return results
 
     def _require_base(self, what: str) -> None:
