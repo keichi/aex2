@@ -40,6 +40,9 @@ README の推奨設定)。結果のファイル名の `<条件>` はこの名前
 | rtt50-1g | +50 ms | 1 Gbit/s |
 | rtt50-100m | +50 ms | 100 Mbit/s |
 
+`RTTS` と `RATES` を渡すと、その組み合わせすべての格子で流す (条件名は `rtt<ms>-<帯域>`)。
+格子の結果は `results/grid/`、まとめは `grid_summary.py` で作る。
+
 ## ユースケース 1: 海面水温で ENSO を調べる (`oisst/`)
 
 気候を学ぶ学生が最初にやる解析の流れそのもの。
@@ -289,6 +292,7 @@ rsync で持ってくる。リポジトリのコピーの中に書くと、次�
 | 2026-11-25 | キャッシュ検索を多段の格子に (`ae7ce29`)、gather の 64 個の上限を外す (`6e1c143`)、同じミリ秒の転送計画を古い順に追い出す (`624c259`)、等値曲面の表を `reduce_many` で作る |
 | 2026-11-25 | 3 つのユースケースを 4 つの回線条件で測定 (`sweep.sh`、記録は `results/sweep.log` と `results/opendap.log`) |
 | 2026-11-25 | eval1 に THREDDS を立て、ユースケース 1 の OPeNDAP 版を同じ 4 条件で測定 |
+| 2026-11-25 | 往復遅延 5 段階 × 帯域 6 段階の 30 条件で 3 つのユースケースと OPeNDAP 版を測定 (`results/grid/`) |
 
 ## 次にやること
 
@@ -316,5 +320,6 @@ rsync で持ってくる。リポジトリのコピーの中に書くと、次�
 | `oisst/oisst_opendap.py` | ユースケース 1 を OPeNDAP 越しに (範囲を取って手元で平均、8 プロセス) |
 | `opendap/run.sh` | eval1 で THREDDS を docker で起動 (ポート 8080) |
 | `opendap/mkcatalog.py` | 日別ファイルを NcML で 1 本にまとめる THREDDS の catalog.xml を作る |
+| `grid_summary.py` | 格子の結果から、各条件のこれまでの方法と AEX2 の応答時間をまとめる |
 | `sweep.sh` | ユースケースを回線の条件ごとに流す (eval2 で実行)。`SCRIPTS` で選ぶ |
 | `aex.toml` | ユースケース用のサーバ設定 (eval1、ポート 50291/50292) |
