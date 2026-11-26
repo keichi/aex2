@@ -21,6 +21,9 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyBytes, PyDict, PyFloat, PySlice, PyTuple};
 
 /// Raise a client error as the `aex.errors` exception for its class.
+/// A reduction's `(descr, shape, bytes)`, for numpy to rebuild.
+type PyReduced<'py> = (&'static str, Vec<u64>, Bound<'py, PyBytes>);
+
 fn to_py(err: ClientError) -> PyErr {
     let (kind, class) = match &err {
         ClientError::Server {
@@ -337,7 +340,7 @@ impl Client {
         key: &Bound<'_, PyTuple>,
         function: String,
         kwargs: &Bound<'_, PyDict>,
-    ) -> PyResult<(&'static str, Vec<u64>, Bound<'py, PyBytes>)> {
+    ) -> PyResult<PyReduced<'py>> {
         let indices = indices_from_py(key)?;
         let kwargs = kwargs
             .iter()
@@ -362,8 +365,7 @@ impl Client {
     }
 
     /// `apply_function` over many selections of one dataset, in one round
-    /// trip. Each element is `(descr, shape, bytes)` or the exception it
-    /// failed with.
+    /// trip.
     fn apply_functions<'py>(
         &self,
         py: Python<'py>,
@@ -372,7 +374,7 @@ impl Client {
         keys: Vec<Bound<'py, PyTuple>>,
         function: String,
         kwargs: &Bound<'_, PyDict>,
-    ) -> PyResult<Vec<Bound<'py, PyAny>>> {
+    ) -> PyResult<Vec<PyReduced<'py>>> {
         let indices = keys
             .iter()
             .map(indices_from_py)
@@ -389,19 +391,10 @@ impl Client {
                 .collect();
             c.apply_functions(&selections(handle, &name, &indices), &function, &kwargs)
         })?;
-        results
+        Ok(results
             .into_iter()
-            .map(|result| match result {
-                Ok(reduced) => Ok((
-                    reduced.dtype.descr(),
-                    reduced.shape,
-                    PyBytes::new(py, &reduced.data),
-                )
-                    .into_pyobject(py)?
-                    .into_any()),
-                Err(e) => Ok(to_py(e).into_value(py).into_bound(py).into_any()),
-            })
-            .collect()
+            .map(|r| (r.dtype.descr(), r.shape, PyBytes::new(py, &r.data)))
+            .collect())
     }
 
     /// Totals over every transfer, for benchmarks and tuning.

@@ -11,15 +11,14 @@ use aex_core::{
     SelectionLayout,
 };
 use aex_proto::aex_control_server::AexControl;
-use aex_proto::apply_function_reply_or_error;
 use aex_proto::convert::{indices_from_proto, quality_from_proto, quality_to_proto};
 use aex_proto::function_argument::Value;
 use aex_proto::{
-    ApplyFunctionReply, ApplyFunctionReplyOrError, ApplyFunctionRequest, ApplyFunctionsReply,
-    ApplyFunctionsRequest, CloseFileReply, CloseFileRequest, ConnectReply, ConnectRequest,
-    DataEndpoint, Dataset, DisconnectReply, DisconnectRequest, FunctionArgument, GetItemRequest,
-    Group, ItemList, ListChildrenRequest, OpenFileReply, OpenFileRequest, PlanError,
-    PrepareSelectionRequest, PrepareSelectionsRequest, TransferPlan, TransferPlanList,
+    ApplyFunctionReply, ApplyFunctionRequest, ApplyFunctionsReply, ApplyFunctionsRequest,
+    CloseFileReply, CloseFileRequest, ConnectReply, ConnectRequest, DataEndpoint, Dataset,
+    DisconnectReply, DisconnectRequest, FunctionArgument, GetItemRequest, Group, ItemList,
+    ListChildrenRequest, OpenFileReply, OpenFileRequest, PrepareSelectionRequest,
+    PrepareSelectionsRequest, TransferPlan, TransferPlanList,
 };
 use tonic::{Request, Response, Status};
 
@@ -428,8 +427,6 @@ impl AexControl for ControlService {
         request: Request<ApplyFunctionsRequest>,
     ) -> std::result::Result<Response<ApplyFunctionsReply>, Status> {
         let request = request.into_inner();
-        // A dead session, a group or an unknown function fails the call: no
-        // element could succeed.
         let (dataset, function, args) = self.reduction(
             &request.session_id,
             request.handle,
@@ -437,46 +434,32 @@ impl AexControl for ControlService {
             &request.function_name,
             &request.kwargs,
         )?;
-        let layouts: Vec<Result<SelectionLayout>> = request
+        let layouts = request
             .selections
             .iter()
             .map(|s| self.reduction_layout(&*dataset, &s.indices))
-            .collect();
+            .collect::<Result<Vec<_>>>()?;
         let limit = self.config.transfer.inline_limit_bytes;
         let reduced = tokio::task::spawn_blocking(move || {
-            reduce_all(&*dataset, layouts, function, &args, limit)
+            reduce_all(&*dataset, &layouts, function, &args, limit)
         })
         .await
-        .map_err(|e| Status::internal(format!("the reductions did not finish: {e}")))?;
+        .map_err(|e| Status::internal(format!("the reductions did not finish: {e}")))??;
 
-        // Half the message limit, as for PrepareSelections. Results past it
-        // fail alone, and the client asks for them again.
+        // Half the message limit, as for PrepareSelections; the client splits
+        // its batches to stay under it.
         let budget = self.config.limits.grpc_max_message_bytes as u64 / 2;
-        let mut used = 0u64;
+        let total: u64 = reduced.iter().map(|r| r.data.len() as u64).sum();
+        if total > budget {
+            return Err(ServerError::BadRequest(format!(
+                "the results are {total} bytes, past the {budget} one reply carries; split the batch"
+            ))
+            .into());
+        }
         let results = reduced
             .into_iter()
-            .map(|r| {
-                let r = r.and_then(|reduced| {
-                    used += reduced.data.len() as u64;
-                    if used > budget {
-                        return Err(ServerError::BadRequest(format!(
-                            "the results pass {budget} bytes in one reply; ask for the rest again"
-                        )));
-                    }
-                    reduced_to_proto(reduced)
-                });
-                let result = match r {
-                    Ok(reply) => apply_function_reply_or_error::Result::Reply(reply),
-                    Err(e) => apply_function_reply_or_error::Result::Error(PlanError {
-                        klass: e.class() as i32,
-                        message: e.to_string(),
-                    }),
-                };
-                ApplyFunctionReplyOrError {
-                    result: Some(result),
-                }
-            })
-            .collect();
+            .map(reduced_to_proto)
+            .collect::<Result<_>>()?;
         Ok(Response::new(ApplyFunctionsReply { results }))
     }
 }
@@ -485,48 +468,38 @@ impl AexControl for ControlService {
 /// thousands of small blocks, each too small to be worth a task of its own.
 fn reduce_all(
     dataset: &dyn ArrayDataset,
-    layouts: Vec<Result<SelectionLayout>>,
+    layouts: &[SelectionLayout],
     function: Function,
     args: &ReduceArgs,
     limit: u64,
-) -> Vec<Result<aex_core::Reduced>> {
+) -> Result<Vec<aex_core::Reduced>> {
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
         .min(layouts.len())
         .max(1);
     let per = layouts.len().div_ceil(threads).max(1);
-    let computed: Vec<Option<Result<aex_core::Reduced>>> = std::thread::scope(|s| {
+    std::thread::scope(|s| {
         let workers: Vec<_> = layouts
             .chunks(per)
             .map(|chunk| {
                 s.spawn(move || {
                     chunk
                         .iter()
-                        .map(|layout| {
-                            let layout = layout.as_ref().ok()?;
-                            Some(
-                                aex_core::reduce(dataset, layout, function, args, limit)
-                                    .map_err(ServerError::from),
-                            )
-                        })
-                        .collect::<Vec<_>>()
+                        .map(|layout| aex_core::reduce(dataset, layout, function, args, limit))
+                        .collect::<std::result::Result<Vec<_>, _>>()
                 })
             })
             .collect();
-        workers
-            .into_iter()
-            .flat_map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
-            .collect()
-    });
-    layouts
-        .into_iter()
-        .zip(computed)
-        .map(|(layout, reduced)| match (layout, reduced) {
-            (Err(e), _) => Err(e),
-            (Ok(_), Some(r)) => r,
-            (Ok(_), None) => unreachable!("every resolved layout is reduced"),
-        })
-        .collect()
+        let mut reduced = Vec::with_capacity(layouts.len());
+        for worker in workers {
+            reduced.extend(
+                worker
+                    .join()
+                    .unwrap_or_else(|p| std::panic::resume_unwind(p))?,
+            );
+        }
+        Ok(reduced)
+    })
 }
 
 fn reduced_to_proto(reduced: aex_core::Reduced) -> Result<ApplyFunctionReply> {

@@ -12,9 +12,8 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use aex_core::{AttrValue, DType, ErrorClass, Index, QualitySpec, Reduced};
+use aex_core::{AttrValue, DType, Index, QualitySpec, Reduced};
 use aex_proto::aex_control_client::AexControlClient;
-use aex_proto::apply_function_reply_or_error;
 use aex_proto::convert::{check_fancy_limit, indices_to_proto, quality_to_proto};
 use aex_proto::function_argument::Value;
 use aex_proto::{
@@ -524,17 +523,14 @@ impl Client {
     }
 
     /// [`Client::apply_function`] over many selections of one dataset, in one
-    /// round trip.
-    ///
-    /// Each comes back as its result or its own error. A batch whose results
-    /// would overflow one reply has its tail refused, and is the caller's to
-    /// split.
+    /// round trip. One bad selection fails them all, as do results that would
+    /// overflow one reply: splitting the batch is the caller's to do.
     pub fn apply_functions(
         &self,
         selections: &[Selection<'_>],
         function: &str,
         kwargs: &[(&str, FunctionArg)],
-    ) -> Result<Vec<Result<Reduced>>> {
+    ) -> Result<Vec<Reduced>> {
         let Some(first) = selections.first() else {
             return Ok(Vec::new());
         };
@@ -546,19 +542,16 @@ impl Client {
                 "apply_functions reduces selections of one dataset".to_string(),
             ));
         }
-        let mut results: Vec<Option<Result<Reduced>>> = Vec::with_capacity(selections.len());
-        let mut lists = Vec::new();
-        for selection in selections {
-            match check_fancy_limit(selection.indices, self.session.max_fancy_indices) {
-                Ok(()) => {
-                    results.push(None);
-                    lists.push(IndexList {
-                        indices: indices_to_proto(selection.indices),
-                    });
-                }
-                Err(e) => results.push(Some(Err(ClientError::BadRequest(e.to_string())))),
-            }
-        }
+        let lists = selections
+            .iter()
+            .map(|selection| {
+                check_fancy_limit(selection.indices, self.session.max_fancy_indices)
+                    .map_err(|e| ClientError::BadRequest(e.to_string()))?;
+                Ok(IndexList {
+                    indices: indices_to_proto(selection.indices),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
 
         let request = ApplyFunctionsRequest {
             session_id: self.session.id.clone(),
@@ -570,29 +563,14 @@ impl Client {
         };
         let reply =
             self.call(|mut control| async move { control.apply_functions(request).await })?;
-
-        let mut replies = reply.results.into_iter();
-        results
-            .into_iter()
-            .map(|result| match result {
-                Some(local) => Ok(local),
-                None => match replies.next().and_then(|r| r.result) {
-                    Some(apply_function_reply_or_error::Result::Reply(reply)) => {
-                        Ok(reduced_from_proto(reply))
-                    }
-                    Some(apply_function_reply_or_error::Result::Error(e)) => {
-                        Ok(Err(ClientError::Data {
-                            class: ErrorClass::from_u8(u8::try_from(e.klass).unwrap_or(u8::MAX)),
-                            message: e.message,
-                        }))
-                    }
-                    None => Err(ClientError::Protocol(format!(
-                        "asked for {} reductions and got fewer back",
-                        selections.len()
-                    ))),
-                },
-            })
-            .collect()
+        if reply.results.len() != selections.len() {
+            return Err(ClientError::Protocol(format!(
+                "asked for {} reductions and got {} back",
+                selections.len(),
+                reply.results.len()
+            )));
+        }
+        reply.results.into_iter().map(reduced_from_proto).collect()
     }
 
     /// Fill `dst` (exactly `plan.total_bytes` long) from a plan. A plan evicted

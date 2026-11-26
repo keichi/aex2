@@ -126,7 +126,6 @@ fn many_reductions_match_one_at_a_time() {
             .expect("apply_functions");
         assert_eq!(many.len(), selections.len());
         for (selection, got) in selections.iter().zip(many) {
-            let got = got.expect("element");
             let want = client
                 .apply_function(selection, function, &kwargs)
                 .expect("apply_function");
@@ -138,7 +137,7 @@ fn many_reductions_match_one_at_a_time() {
 }
 
 #[test]
-fn a_bad_selection_fails_alone() {
+fn a_bad_selection_fails_the_batch() {
     let server = TestServer::start();
     server.write_counting_npy("grid.npy", &[64, 2000]);
     let client = server.connect();
@@ -149,23 +148,11 @@ fn a_bad_selection_fails_alone() {
     let selections = [
         Selection::exact(handle, "array", &good),
         Selection::exact(handle, "array", &out_of_range),
-        Selection::exact(handle, "array", &good),
     ];
-    let results = client
+    let err = client
         .apply_functions(&selections, "sum", &[])
-        .expect("apply_functions");
-    assert!(results[0].is_ok() && results[2].is_ok());
-    assert!(
-        matches!(
-            results[1],
-            Err(ClientError::Data {
-                class: ErrorClass::Request,
-                ..
-            })
-        ),
-        "{:?}",
-        results[1]
-    );
+        .expect_err("out of range");
+    assert_eq!(err.class(), Some(ErrorClass::Request), "{err}");
 
     // Selections of two datasets cannot share one call.
     server.write_counting_npy("other.npy", &[4]);
@@ -181,7 +168,7 @@ fn a_bad_selection_fails_alone() {
 }
 
 #[test]
-fn results_past_one_reply_are_refused_alone() {
+fn results_past_one_reply_fail_the_batch() {
     let server = TestServer::start();
     server.write_counting_npy("grid.npy", &[64, 2000]);
     let client = server.connect();
@@ -195,16 +182,8 @@ fn results_past_one_reply_are_refused_alone() {
         .iter()
         .map(|k| Selection::exact(handle, "array", k))
         .collect();
-    let results = client
+    let err = client
         .apply_functions(&selections, "sum", &[("axis", FunctionArg::Int(0))])
-        .expect("apply_functions");
-    let ok = results.iter().take_while(|r| r.is_ok()).count();
-    assert!(ok > 0 && ok < results.len(), "{ok} of {}", results.len());
-    assert!(results[ok..].iter().all(|r| matches!(
-        r,
-        Err(ClientError::Data {
-            class: ErrorClass::Request,
-            ..
-        })
-    )));
+        .expect_err("past one reply");
+    assert_eq!(err.class(), Some(ErrorClass::Request), "{err}");
 }

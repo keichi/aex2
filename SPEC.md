@@ -497,34 +497,19 @@ message TransferPlanList {
     // requests と同順・同数。1 要素でも失敗すれば呼び出し全体が Status で失敗する。
     repeated TransferPlan plans = 1;
 }
-
-// データプレーンの ERROR フレームおよび READY の status と同じ値を使う (§6.3)。
-enum ErrorClass {
-    OK        = 0;
-    PROTOCOL  = 1;   // フレーム / ハンドシェイクの構文違反
-    AUTH      = 2;   // セッション・トークン・チケットの不正または失効
-    PLAN      = 3;   // plan が存在しない、または期限切れ
-    REQUEST   = 4;   // 要求内容が不正 (範囲外、上限超過、未対応フォーマット)
-    TRANSIENT = 5;   // サーバ側の一時的事情 (I/O エラー、リソース逼迫)
-    PERMANENT = 6;   // サーバ側の恒久的事情 (ファイル破損、内部エラー)
-}
-
-message PlanError {
-    ErrorClass klass = 1;
-    string     message = 2;   // 人間向けの診断。機械判定に使ってはならない
-}
 ```
 
-**コントロールプレーンのエラーは gRPC の標準 `Status` をそのまま使う。** `ErrorClass` は 6 クラスとも標準ステータスコードに 1 対 1 で対応するため (下表)、独自のエラーコードを metadata などで重ねて運ぶ必要はない。`ErrorClass` を明示的に使うのは `ApplyFunctions` の要素別エラーだけである。これは 1 つの RPC に `Status` を 1 つしか付けられず、N 個の選択のうち一部だけが失敗する状況を表現できないためである。
+**コントロールプレーンのエラーは gRPC の標準 `Status` をそのまま使う。** `ErrorClass` は 6 クラスとも標準ステータスコードに 1 対 1 で対応するため (下表)、独自のエラーコードを metadata などで重ねて運ぶ必要はない。`ErrorClass` の値そのものが通信に乗るのはデータプレーン (`ERROR` フレームと `READY` の status、§6.3) だけで、proto には現れない。複数の選択をまとめる RPC (`PrepareSelections`、`ApplyFunctions`) も、1 要素でも失敗すれば呼び出し全体を 1 つの `Status` で失敗させる。
 
-| `ErrorClass` | gRPC `Code` |
-|---|---|
-| `PROTOCOL` | `INTERNAL` |
-| `AUTH` | `UNAUTHENTICATED` |
-| `PLAN` | `FAILED_PRECONDITION` |
-| `REQUEST` | `INVALID_ARGUMENT` / `NOT_FOUND` / `PERMISSION_DENIED` |
-| `TRANSIENT` | `UNAVAILABLE` |
-| `PERMANENT` | `DATA_LOSS` |
+| 値 | `ErrorClass` | 意味 | gRPC `Code` |
+|---|---|---|---|
+| 0 | `OK` | 成功 | — |
+| 1 | `PROTOCOL` | フレーム / ハンドシェイクの構文違反 | `INTERNAL` |
+| 2 | `AUTH` | セッション・トークン・チケットの不正または失効 | `UNAUTHENTICATED` |
+| 3 | `PLAN` | plan が存在しない、または期限切れ | `FAILED_PRECONDITION` |
+| 4 | `REQUEST` | 要求内容が不正 (範囲外、上限超過、未対応フォーマット) | `INVALID_ARGUMENT` / `NOT_FOUND` / `PERMISSION_DENIED` |
+| 5 | `TRANSIENT` | サーバ側の一時的事情 (I/O エラー、リソース逼迫) | `UNAVAILABLE` |
+| 6 | `PERMANENT` | サーバ側の恒久的事情 (ファイル破損、内部エラー) | `DATA_LOSS` |
 
 `PrepareSelections` は `gather` (§10.3) の基盤である。N 個の選択を個別の `PrepareSelection` で解決すると N × RTT かかり、`gather` の目的である RTT 削減が達成できない。1 要素でも失敗すれば呼び出し全体を失敗させる。numpy で選択を 1 つずつ添字付けしても最初の範囲外で例外になるため、`gather` の利用者に要素ごとのエラーは要らない。要素ごとに plan かエラーかを返す形も検討したが、呼び出し元はどれも最初のエラーを送出するだけだったため採らなかった。
 
@@ -614,7 +599,7 @@ v1 は `ApplyFunction` が常に**データセット全体**を読んでから�
 
 **多数の選択への同じ集約 (`ApplyFunctions`)**。1 個のデータセットの N 個の選択に同じ
 関数と引数をかけ、1 往復で N 個の結果を返す。`PrepareSelections` と同じ形で、結果は
-要求と同じ順に並び、範囲外などの失敗はその要素だけのエラーになる。等値曲面の
+要求と同じ順に並び、範囲外などの失敗が 1 つでもあれば呼び出し全体が失敗する。等値曲面の
 ブロックごとの min/max (数万個) や、日別データの月平均 (528 か月) のように、
 小さな集約を大量にかける実ユースケースで、`ApplyFunction` を N 回呼ぶと N 往復かかる
 ため追加した。
@@ -627,10 +612,7 @@ message ApplyFunctionsRequest {
     string function_name = 4; map<string, FunctionArgument> kwargs = 5;
     repeated IndexList selections = 6;
 }
-message ApplyFunctionsReply { repeated ApplyFunctionReplyOrError results = 1; }
-message ApplyFunctionReplyOrError {
-    oneof result { ApplyFunctionReply reply = 1; PlanError error = 2; }
-}
+message ApplyFunctionsReply { repeated ApplyFunctionReply results = 1; }
 ```
 
 - 関数は 1 回に 1 つ。min と max が要るなら 2 往復になるが、往復の数は選択の数に
@@ -638,8 +620,8 @@ message ApplyFunctionReplyOrError {
   サーバが同じ選択を関数の数だけ読む
 - サーバは選択をコア数ぶんのスレッドに分けて集約する。1 個は小さく、1 個ずつ
   タスクにするには軽すぎる
-- 応答の結果の合計は `grpc_max_message_bytes` の半分まで。超えた分の要素は
-  `REQUEST` のエラーで返り、クライアントが分けて頼み直す。Python の
+- 応答の結果の合計は `grpc_max_message_bytes` の半分まで。超えれば呼び出し全体が
+  `REQUEST` で失敗するので、クライアントが先に分けて送る。Python の
   `reduce_many` は、件数 (4096) と結果のバイト数 (2 MiB) で先に分けて送る。分けた要求は
   4 個まで応答を待たずに重ねる。WAN では 1 個ごとに往復を待つと、往復 × 要求数が
   そのまま上乗せされる (海面水温の月平均は約 116 個で、往復 100 ms なら約 12 秒)。
@@ -741,7 +723,7 @@ message ApplyFunctionReplyOrError {
 
 サーバは 1 つの `FETCH` に対して、`logical_len` を満たすまで 1 個以上の `DATA` フレームを返す。分割するかどうかはサーバの裁量である (例: 選択が非連続で、集約バッファのサイズに上限がある場合)。
 
-**`ERROR` フレーム**: ペイロードは先頭 1 バイトの `ErrorClass` (§5.6 の proto enum と同じ値)、続いて UTF-8 の診断メッセージである (`wire_len = 1 + message.len()`)。ヘッダの `request_id` / `offset` / `logical_len` は**失敗した `FETCH` を指す**ため、本来の意味のまま使う。これがないと、後述する `TRANSIENT` の部分再試行ができない。セッションや接続全体のエラーには `request_id = 0` を用いる (`request_id` は 1 から採番する)。
+**`ERROR` フレーム**: ペイロードは先頭 1 バイトの `ErrorClass` (§5.6 の表の値)、続いて UTF-8 の診断メッセージである (`wire_len = 1 + message.len()`)。ヘッダの `request_id` / `offset` / `logical_len` は**失敗した `FETCH` を指す**ため、本来の意味のまま使う。これがないと、後述する `TRANSIENT` の部分再試行ができない。セッションや接続全体のエラーには `request_id = 0` を用いる (`request_id` は 1 から採番する)。
 
 ```
 ERROR フレーム

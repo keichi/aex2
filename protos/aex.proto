@@ -208,24 +208,6 @@ message PrepareSelectionsRequest {
 // it would a numpy loop over them.
 message TransferPlanList { repeated TransferPlan plans = 1; }
 
-// Mirrors the data plane's ERROR frame and the status byte in READY. Control
-// plane errors use the gRPC Status instead; this exists because a batch RPC
-// carries one Status but N outcomes.
-enum ErrorClass {
-    OK        = 0;
-    PROTOCOL  = 1;  // Malformed frame or handshake
-    AUTH      = 2;  // Bad or expired session, token or ticket
-    PLAN      = 3;  // Unknown or expired transfer plan
-    REQUEST   = 4;  // Out of range, over a limit, unsupported format
-    TRANSIENT = 5;  // Temporary server-side condition; worth retrying
-    PERMANENT = 6;  // Permanent server-side condition
-}
-
-message PlanError {
-    ErrorClass klass = 1;
-    string message = 2;  // Diagnostics for a human; never branch on it
-}
-
 message IntTuple { repeated int64 values = 1; }
 
 message FunctionArgument {
@@ -267,13 +249,6 @@ message ApplyFunctionsRequest {
     repeated IndexList selections = 6;
 }
 
-// Same order and length as the selections. As with TransferPlanList, one
-// selection out of range must not fail the others.
-message ApplyFunctionsReply { repeated ApplyFunctionReplyOrError results = 1; }
-
-message ApplyFunctionReplyOrError {
-    oneof result {
-        ApplyFunctionReply reply = 1;
-        PlanError          error = 2;
-    }
-}
+// Same order and length as the selections. As with TransferPlanList, one bad
+// selection fails the call.
+message ApplyFunctionsReply { repeated ApplyFunctionReply results = 1; }

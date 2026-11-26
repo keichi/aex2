@@ -524,8 +524,6 @@ class ArrayProxy:
             for view, request, reply in zip(
                 views[start:end], requests[start:end], replies, strict=True
             ):
-                if isinstance(reply, BaseException):
-                    raise reply
                 results.append(view._reduced(name, reply, request[1], request[2], stacklevel=4))
         return results
 
