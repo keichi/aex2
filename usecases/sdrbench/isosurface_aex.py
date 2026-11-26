@@ -54,10 +54,12 @@ def minmax_table(arr, b):
 def warm(arr):
     # A fresh connection sends little until TCP slow start opens its window, which at
     # long RTT costs a few round trips on the first big request. A user keeps one client,
-    # so prime the control plane (a large reduce_many) and the data connections (a slab
-    # through read_into, which bypasses the cache) before timing anything.
-    minmax_table(arr, 16)
-    arr.read_into(np.empty((64, *arr.shape[1:]), arr.dtype), np.s_[:64])
+    # so prime the control plane (a reduce_many over 4096 selections) and the data
+    # connections (64 MiB through read_into, which bypasses the cache) before timing.
+    keys = [tuple(slice(k % s, k % s + 1) for s in arr.shape) for k in range(4096)]
+    arr.reduce_many(np.max, keys)
+    n = min(arr.shape[0], max(1, (64 << 20) // (arr.nbytes // arr.shape[0])))
+    arr.read_into(np.empty((n, *arr.shape[1:]), arr.dtype), np.s_[:n])
 
 
 def surface(arr, table, b, iso, fetched):

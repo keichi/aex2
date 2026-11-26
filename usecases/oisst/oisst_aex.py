@@ -107,12 +107,24 @@ def analyse(nino_daily, monthly, um, bounds):
     )
 
 
+def warm(arr):
+    # A fresh connection sends little until TCP slow start opens its window, which at
+    # long RTT costs a few round trips on the first big request. A user keeps one client,
+    # so prime the control plane (a reduce_many over 4096 selections) and the data
+    # connections (64 MiB through read_into, which bypasses the cache) before timing.
+    keys = [tuple(slice(k % s, k % s + 1) for s in arr.shape) for k in range(4096)]
+    arr.reduce_many(np.max, keys)
+    n = min(arr.shape[0], max(1, (64 << 20) // (arr.nbytes // arr.shape[0])))
+    arr.read_into(np.empty((n, *arr.shape[1:]), arr.dtype), np.s_[:n])
+
+
 rows = {}
 results = {}
 with warnings.catch_warnings(), aex.Client(URL) as c:
     warnings.simplefilter("ignore", RuntimeWarning)
     sst = c.open("oisst/sst.npy")["array"]
     um, bounds = months_of(sst.shape[0])
+    warm(sst)
     for how in ("reduce", "stream", "stream-sz"):
         before = c.stats()["bytes"]
         if how == "reduce":

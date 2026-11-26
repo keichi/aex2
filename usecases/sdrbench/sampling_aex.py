@@ -25,6 +25,18 @@ CASES = {
     "miranda-QR": ([f"sdrbench/miranda-v{c}.npy" for c in "xyz"], 1),
 }
 
+
+def warm(arr):
+    # A fresh connection sends little until TCP slow start opens its window, which at
+    # long RTT costs a few round trips on the first big request. A user keeps one client,
+    # so prime the control plane (a reduce_many over 4096 selections) and the data
+    # connections (64 MiB through read_into, which bypasses the cache) before timing.
+    keys = [tuple(slice(k % s, k % s + 1) for s in arr.shape) for k in range(4096)]
+    arr.reduce_many(np.max, keys)
+    n = min(arr.shape[0], max(1, (64 << 20) // (arr.nbytes // arr.shape[0])))
+    arr.read_into(np.empty((n, *arr.shape[1:]), arr.dtype), np.s_[:n])
+
+
 rows = []
 with aex.Client(URL) as c:
     for name, (paths, g) in CASES.items():
@@ -32,6 +44,7 @@ with aex.Client(URL) as c:
         shape = arrs[0].shape
         total = int(np.prod([s - 2 * g for s in shape]))
         whole = sum(a.nbytes for a in arrs)
+        warm(arrs[0])
         t = time.perf_counter()
         for a in arrs:
             a[...]
