@@ -383,7 +383,7 @@ class ArrayProxy:
         self, func: Callable[..., Any], name: str, args: tuple[Any, ...], kwargs: dict[str, Any]
     ) -> Any:
         """Run a reduction on the server, or return _LOCAL if it cannot."""
-        request = self._reduction(func, args, kwargs)
+        request = self._sized(self._reduction_spec(func, args, kwargs))
         if request is _LOCAL:
             return _LOCAL
         wire, cells, ddof = request
@@ -391,13 +391,6 @@ class ArrayProxy:
         reply = self._native.apply_function(self.handle, self.name, key, name, wire)
         # Past _reduced, this method and __array_function__ to the caller.
         return self._reduced(name, reply, cells, ddof, stacklevel=5)
-
-    def _reduction(
-        self, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
-    ) -> Any:
-        """``(wire kwargs, result cells, ddof)`` for the server, or _LOCAL."""
-        spec = self._reduction_spec(func, args, kwargs)
-        return _LOCAL if spec is _LOCAL else self._sized(spec)
 
     def _reduction_spec(
         self, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
@@ -446,8 +439,10 @@ class ArrayProxy:
             wire["ddof"] = int(ddof) if isinstance(ddof, (int, np.integer)) else float(ddof)
         return wire, reduced, probe.dtype.itemsize, ddof
 
-    def _sized(self, spec: tuple[dict[str, Any], set[int], int, Any]) -> Any:
+    def _sized(self, spec: Any) -> Any:
         """``(wire kwargs, result cells, ddof)`` for this shape, or _LOCAL past the inline limit."""
+        if spec is _LOCAL:
+            return _LOCAL
         wire, reduced, itemsize, ddof = spec
         cells = math.prod(n for d, n in enumerate(self.shape) if d not in reduced)
         if cells * itemsize > _INLINE_LIMIT:
@@ -487,8 +482,6 @@ class ArrayProxy:
         for view in views:
             if view.ndim not in specs:
                 specs[view.ndim] = view._reduction_spec(func, (view,), kwargs)
-        if any(spec is _LOCAL for spec in specs.values()):
-            raise ValueError(f"np.{name} with {kwargs} cannot be computed on the server")
         requests = [view._sized(specs[view.ndim]) for view in views]
         if any(r is _LOCAL for r in requests):
             raise ValueError(f"np.{name} with {kwargs} cannot be computed on the server")
