@@ -11,16 +11,15 @@ use aex_core::{
     SelectionLayout,
 };
 use aex_proto::aex_control_server::AexControl;
+use aex_proto::apply_function_reply_or_error;
 use aex_proto::convert::{indices_from_proto, quality_from_proto, quality_to_proto};
 use aex_proto::function_argument::Value;
-use aex_proto::{apply_function_reply_or_error, transfer_plan_or_error};
 use aex_proto::{
     ApplyFunctionReply, ApplyFunctionReplyOrError, ApplyFunctionRequest, ApplyFunctionsReply,
     ApplyFunctionsRequest, CloseFileReply, CloseFileRequest, ConnectReply, ConnectRequest,
     DataEndpoint, Dataset, DisconnectReply, DisconnectRequest, FunctionArgument, GetItemRequest,
     Group, ItemList, ListChildrenRequest, OpenFileReply, OpenFileRequest, PlanError,
     PrepareSelectionRequest, PrepareSelectionsRequest, TransferPlan, TransferPlanList,
-    TransferPlanOrError,
 };
 use tonic::{Request, Response, Status};
 
@@ -387,28 +386,15 @@ impl AexControl for ControlService {
         request: Request<PrepareSelectionsRequest>,
     ) -> std::result::Result<Response<TransferPlanList>, Status> {
         let request = request.into_inner();
-        // A dead session fails the call rather than every element.
-        self.sessions.get(&request.session_id)?;
         // Half the message limit, so that many small selections still fit one
         // reply with their plans; the rest go over the data plane.
         let mut budget = self.config.limits.grpc_max_message_bytes as u64 / 2;
-        let results = request
+        let plans = request
             .requests
             .iter()
-            .map(|element| {
-                let result = match self.prepare(&request.session_id, element, &mut budget) {
-                    Ok(plan) => transfer_plan_or_error::Result::Plan(plan),
-                    Err(e) => transfer_plan_or_error::Result::Error(PlanError {
-                        klass: e.class() as i32,
-                        message: e.to_string(),
-                    }),
-                };
-                TransferPlanOrError {
-                    result: Some(result),
-                }
-            })
-            .collect();
-        Ok(Response::new(TransferPlanList { results }))
+            .map(|element| self.prepare(&request.session_id, element, &mut budget))
+            .collect::<Result<_>>()?;
+        Ok(Response::new(TransferPlanList { plans }))
     }
 
     async fn apply_function(

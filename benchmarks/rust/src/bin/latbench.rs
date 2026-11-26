@@ -65,10 +65,7 @@ fn gather_batch(
         let one_by_one = started.elapsed().as_secs_f64() * 1e3;
 
         let started = Instant::now();
-        let plans = client
-            .prepare_many(&selections)?
-            .into_iter()
-            .collect::<Result<Vec<_>, _>>()?;
+        let plans = client.prepare_many(&selections)?;
         let mut outs: Vec<&mut [u8]> = buffers.iter_mut().map(|b| b.as_mut_slice()).collect();
         client.fill_many(&plans, &selections, &mut outs)?;
         let together = started.elapsed().as_secs_f64() * 1e3;

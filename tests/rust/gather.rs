@@ -49,40 +49,40 @@ fn selections<'a>(handle: FileHandle, keys: &'a [Vec<Index>]) -> Vec<Selection<'
 }
 
 #[test]
-fn a_batch_mixes_inline_remote_and_failed_selections() {
+fn a_batch_mixes_inline_and_remote_selections() {
     let server = TestServer::start();
     let expected = server.write_counting_npy("grid.npy", &[64, ROW]);
     let client = server.connect();
     let handle = client.open("grid.npy").expect("open");
 
-    // One row is inline, ten rows are not, and row 99 does not exist.
-    let keys = [
-        rows(0, 1),
-        rows(10, 20),
-        vec![Index::Single(99)],
-        rows(60, 64),
-    ];
+    // One row is inline, ten rows are not.
+    let keys = [rows(0, 1), rows(10, 20), rows(60, 64)];
     let sels = selections(handle, &keys);
-    let results = client.prepare_many(&sels).expect("prepare");
-    assert_eq!(results.len(), 4);
-    assert!(results[0].as_ref().unwrap().is_inline());
-    assert!(!results[1].as_ref().unwrap().is_inline());
-    let err = results[2].as_ref().unwrap_err();
-    assert_eq!(err.class(), Some(ErrorClass::Request), "{err}");
+    let plans = client.prepare_many(&sels).expect("prepare");
+    assert!(plans[0].is_inline());
+    assert!(!plans[1].is_inline());
 
-    let ok: Vec<usize> = vec![0, 1, 3];
-    let plans: Vec<Plan> = ok
-        .iter()
-        .map(|&i| results[i].as_ref().unwrap().clone())
-        .collect();
-    let ok_sels: Vec<_> = ok.iter().map(|&i| sels[i]).collect();
-    let (data, transfer) = fill_all(&client, &plans, &ok_sels).expect("fill");
-
+    let (data, transfer) = fill_all(&client, &plans, &sels).expect("fill");
     assert_eq!(data[0], expected[..ROW]);
     assert_eq!(data[1], expected[10 * ROW..20 * ROW]);
     assert_eq!(data[2], expected[60 * ROW..]);
     assert!(!transfer.inline);
     assert_eq!(transfer.bytes, (1 + 10 + 4) as u64 * ROW as u64 * 4);
+}
+
+#[test]
+fn one_bad_selection_fails_the_batch() {
+    let server = TestServer::start();
+    server.write_counting_npy("grid.npy", &[64, ROW]);
+    let client = server.connect();
+    let handle = client.open("grid.npy").expect("open");
+
+    // Row 99 does not exist.
+    let keys = [rows(0, 1), vec![Index::Single(99)]];
+    let err = client
+        .prepare_many(&selections(handle, &keys))
+        .expect_err("out of range");
+    assert_eq!(err.class(), Some(ErrorClass::Request), "{err}");
 }
 
 #[test]
@@ -98,12 +98,7 @@ fn inline_data_stops_at_what_one_reply_can_carry() {
     // half of 256 KiB of inline data, so only two of the four fit.
     let keys: Vec<_> = (0..4).map(|i| rows(i * 7, i * 7 + 7)).collect();
     let sels = selections(handle, &keys);
-    let plans: Vec<Plan> = client
-        .prepare_many(&sels)
-        .expect("prepare")
-        .into_iter()
-        .map(|r| r.expect("plan"))
-        .collect();
+    let plans: Vec<Plan> = client.prepare_many(&sels).expect("prepare");
     let inline = plans.iter().filter(|p| p.is_inline()).count();
     assert_eq!(inline, 2, "{plans:?}");
 
@@ -124,17 +119,12 @@ fn evicted_plans_in_a_batch_are_prepared_again() {
 
     let keys = [rows(0, 10), rows(10, 20)];
     let sels = selections(handle, &keys);
-    let plans: Vec<Plan> = client
-        .prepare_many(&sels)
-        .expect("prepare")
-        .into_iter()
-        .map(|r| r.expect("plan"))
-        .collect();
+    let plans: Vec<Plan> = client.prepare_many(&sels).expect("prepare");
     // Two more plans push the first two out.
     let others = [rows(20, 30), rows(30, 40)];
-    for r in client.prepare_many(&selections(handle, &others)).unwrap() {
-        r.expect("plan");
-    }
+    client
+        .prepare_many(&selections(handle, &others))
+        .expect("prepare");
 
     let (data, transfer) = fill_all(&client, &plans, &sels).expect("fill");
     assert_eq!(data[0], expected[..10 * ROW]);
@@ -235,12 +225,7 @@ fn a_batch_costs_one_round_trip_where_one_by_one_costs_many() {
     let one_by_one = started.elapsed();
 
     let started = Instant::now();
-    let plans: Vec<Plan> = client
-        .prepare_many(&sels)
-        .expect("prepare")
-        .into_iter()
-        .map(|r| r.expect("plan"))
-        .collect();
+    let plans: Vec<Plan> = client.prepare_many(&sels).expect("prepare");
     fill_all(&client, &plans, &sels).expect("fill");
     let batch = started.elapsed();
 
@@ -263,7 +248,7 @@ fn a_batch_that_does_not_pair_up_is_refused() {
 
     let keys = [rows(0, 10)];
     let sels = selections(handle, &keys);
-    let plan = client.prepare_many(&sels).unwrap().remove(0).unwrap();
+    let plan = client.prepare_many(&sels).unwrap().remove(0);
     let err = client
         .fill_many(&[plan], &sels, &mut [])
         .expect_err("no buffer");

@@ -204,16 +204,9 @@ message PrepareSelectionsRequest {
     repeated PrepareSelectionRequest requests = 2;  // Per-element session_id is ignored
 }
 
-// Same order and length as the requests. One selection being out of range is
-// ordinary in numpy, so it must not fail the whole batch.
-message TransferPlanList { repeated TransferPlanOrError results = 1; }
-
-message TransferPlanOrError {
-    oneof result {
-        TransferPlan plan  = 1;
-        PlanError    error = 2;
-    }
-}
+// Same order and length as the requests. One bad selection fails the call, as
+// it would a numpy loop over them.
+message TransferPlanList { repeated TransferPlan plans = 1; }
 
 // Mirrors the data plane's ERROR frame and the status byte in READY. Control
 // plane errors use the gRPC Status instead; this exists because a batch RPC

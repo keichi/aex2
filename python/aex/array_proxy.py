@@ -344,11 +344,7 @@ class ArrayProxy:
             missing = [i for i, hit in enumerate(batch) if hit is None]
             if missing:
                 missed_keys = [wire_keys[i] for i in missing]
-                plans = self._native.prepare_many(self.handle, self.name, missed_keys)
-                for plan in plans:
-                    if isinstance(plan, BaseException):
-                        raise plan
-                ready = cast(list[_aex.Plan], plans)
+                ready = self._native.prepare_many(self.handle, self.name, missed_keys)
                 outs = [np.empty(plan.shape, dtype=plan.dtype) for plan in ready]
                 self._native.fill_many(ready, self.handle, self.name, missed_keys, outs)
                 for i, plan, out in zip(missing, ready, outs, strict=True):

@@ -494,15 +494,8 @@ message PrepareSelectionsRequest {
 }
 
 message TransferPlanList {
-    // requests と同順・同数。個別に失敗した要素は error を持ち、plan は空になる。
-    repeated TransferPlanOrError results = 1;
-}
-
-message TransferPlanOrError {
-    oneof result {
-        TransferPlan plan  = 1;
-        PlanError    error = 2;
-    }
+    // requests と同順・同数。1 要素でも失敗すれば呼び出し全体が Status で失敗する。
+    repeated TransferPlan plans = 1;
 }
 
 // データプレーンの ERROR フレームおよび READY の status と同じ値を使う (§6.3)。
@@ -522,7 +515,7 @@ message PlanError {
 }
 ```
 
-**コントロールプレーンのエラーは gRPC の標準 `Status` をそのまま使う。** `ErrorClass` は 6 クラスとも標準ステータスコードに 1 対 1 で対応するため (下表)、独自のエラーコードを metadata などで重ねて運ぶ必要はない。`ErrorClass` を明示的に使うのは `PrepareSelections` の要素別エラーだけである。これは 1 つの RPC に `Status` を 1 つしか付けられず、N 個の選択のうち一部だけが失敗する状況を表現できないためである。
+**コントロールプレーンのエラーは gRPC の標準 `Status` をそのまま使う。** `ErrorClass` は 6 クラスとも標準ステータスコードに 1 対 1 で対応するため (下表)、独自のエラーコードを metadata などで重ねて運ぶ必要はない。`ErrorClass` を明示的に使うのは `ApplyFunctions` の要素別エラーだけである。これは 1 つの RPC に `Status` を 1 つしか付けられず、N 個の選択のうち一部だけが失敗する状況を表現できないためである。
 
 | `ErrorClass` | gRPC `Code` |
 |---|---|
@@ -533,7 +526,7 @@ message PlanError {
 | `TRANSIENT` | `UNAVAILABLE` |
 | `PERMANENT` | `DATA_LOSS` |
 
-`PrepareSelections` は `gather` (§10.3) の基盤である。N 個の選択を個別の `PrepareSelection` で解決すると N × RTT かかり、`gather` の目的である RTT 削減が達成できない。**1 要素の失敗が全体を失敗させない**ようにするため、結果は要素ごとに plan かエラーかを持つ形とする (numpy の選択は片方だけが範囲外になることが普通にあるため)。
+`PrepareSelections` は `gather` (§10.3) の基盤である。N 個の選択を個別の `PrepareSelection` で解決すると N × RTT かかり、`gather` の目的である RTT 削減が達成できない。1 要素でも失敗すれば呼び出し全体を失敗させる。numpy で選択を 1 つずつ添字付けしても最初の範囲外で例外になるため、`gather` の利用者に要素ごとのエラーは要らない。要素ごとに plan かエラーかを返す形も検討したが、呼び出し元はどれも最初のエラーを送出するだけだったため採らなかった。
 
 #### 5.6.1 plan のライフサイクルと明示解放の不在
 
@@ -1432,8 +1425,8 @@ impl Client {
         quality: &QualitySpec, dst: &mut [u8],
     ) -> Result<TransferResult>;
 
-    /// 複数の選択をまとめて解決する (RTT 隠蔽)。要素ごとに plan かエラーを返す。
-    pub fn prepare_many(&self, reqs: &[SelectionRequest]) -> Result<Vec<Result<Plan>>>;
+    /// 複数の選択をまとめて解決する (RTT 隠蔽)。1 つでも失敗すれば全体が失敗する。
+    pub fn prepare_many(&self, reqs: &[SelectionRequest]) -> Result<Vec<Plan>>;
 
     /// 解決済みの plan 群を 1 つのチャンクキューへまとめて投入する。
     pub fn fill_many(&self, plans: &[Plan], reqs: &[SelectionRequest],

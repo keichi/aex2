@@ -14,9 +14,9 @@ use std::time::{Duration, Instant};
 
 use aex_core::{AttrValue, DType, ErrorClass, Index, QualitySpec, Reduced};
 use aex_proto::aex_control_client::AexControlClient;
+use aex_proto::apply_function_reply_or_error;
 use aex_proto::convert::{check_fancy_limit, indices_to_proto, quality_to_proto};
 use aex_proto::function_argument::Value;
-use aex_proto::{apply_function_reply_or_error, transfer_plan_or_error};
 use aex_proto::{
     ApplyFunctionReply, ApplyFunctionRequest, ApplyFunctionsRequest, CloseFileRequest,
     ConnectRequest, DisconnectRequest, FunctionArgument, GetItemRequest, IndexList, IntTuple,
@@ -462,22 +462,17 @@ impl Client {
         Plan::from_proto(reply, selection.quality)
     }
 
-    /// Ask the server to resolve several selections in one round trip.
-    ///
-    /// Each comes back as a plan or as its own error: one selection being out
-    /// of range must not cost the others.
-    pub fn prepare_many(&self, selections: &[Selection<'_>]) -> Result<Vec<Result<Plan>>> {
-        let mut results: Vec<Option<Result<Plan>>> = Vec::with_capacity(selections.len());
-        let mut requests = Vec::new();
-        for selection in selections {
-            match check_fancy_limit(selection.indices, self.session.max_fancy_indices) {
-                Ok(()) => {
-                    results.push(None);
-                    requests.push(prepare_request(Vec::new(), selection));
-                }
-                Err(e) => results.push(Some(Err(ClientError::BadRequest(e.to_string())))),
-            }
-        }
+    /// Ask the server to resolve several selections in one round trip. One
+    /// bad selection fails them all.
+    pub fn prepare_many(&self, selections: &[Selection<'_>]) -> Result<Vec<Plan>> {
+        let requests = selections
+            .iter()
+            .map(|selection| {
+                check_fancy_limit(selection.indices, self.session.max_fancy_indices)
+                    .map_err(|e| ClientError::BadRequest(e.to_string()))?;
+                Ok(prepare_request(Vec::new(), selection))
+            })
+            .collect::<Result<Vec<_>>>()?;
 
         let reply = self.call(|mut control| async move {
             control
@@ -487,27 +482,18 @@ impl Client {
                 })
                 .await
         })?;
-
-        let mut replies = reply.results.into_iter();
-        results
+        if reply.plans.len() != selections.len() {
+            return Err(ClientError::Protocol(format!(
+                "asked for {} plans and got {} back",
+                selections.len(),
+                reply.plans.len()
+            )));
+        }
+        reply
+            .plans
             .into_iter()
             .zip(selections)
-            .map(|(result, selection)| match result {
-                Some(local) => Ok(local),
-                None => match replies.next().and_then(|r| r.result) {
-                    Some(transfer_plan_or_error::Result::Plan(plan)) => {
-                        Ok(Plan::from_proto(plan, selection.quality))
-                    }
-                    Some(transfer_plan_or_error::Result::Error(e)) => Ok(Err(ClientError::Data {
-                        class: ErrorClass::from_u8(u8::try_from(e.klass).unwrap_or(u8::MAX)),
-                        message: e.message,
-                    })),
-                    None => Err(ClientError::Protocol(format!(
-                        "asked for {} plans and got fewer back",
-                        selections.len()
-                    ))),
-                },
-            })
+            .map(|(plan, selection)| Plan::from_proto(plan, selection.quality))
             .collect()
     }
 
@@ -727,7 +713,6 @@ impl Client {
                     let fresh = self.prepare_many(&again)?;
                     let mut still = Vec::new();
                     for ((i, old), fresh) in remote.into_iter().zip(fresh) {
-                        let fresh = fresh?;
                         if fresh.total_bytes != old.total_bytes {
                             // The file changed underneath the selection; the
                             // buffer no longer fits what is being sent.

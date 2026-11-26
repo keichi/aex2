@@ -239,28 +239,21 @@ impl Client {
         .map(Plan)
     }
 
-    /// Resolve several selections of one dataset in one round trip. Each
-    /// element is a `Plan` or the exception it failed with.
-    fn prepare_many<'py>(
+    /// Resolve several selections of one dataset in one round trip.
+    fn prepare_many(
         &self,
-        py: Python<'py>,
+        py: Python<'_>,
         handle: u64,
         name: String,
-        keys: Vec<Bound<'py, PyTuple>>,
-    ) -> PyResult<Vec<Bound<'py, PyAny>>> {
+        keys: Vec<Bound<'_, PyTuple>>,
+    ) -> PyResult<Vec<Plan>> {
         let indices = keys
             .iter()
             .map(indices_from_py)
             .collect::<PyResult<Vec<_>>>()?;
         let handle = FileHandle::from_u64(handle);
-        let results = self.call(py, |c| c.prepare_many(&selections(handle, &name, &indices)))?;
-        results
-            .into_iter()
-            .map(|result| match result {
-                Ok(plan) => Ok(Bound::new(py, Plan(plan))?.into_any()),
-                Err(e) => Ok(to_py(e).into_value(py).into_bound(py).into_any()),
-            })
-            .collect()
+        let plans = self.call(py, |c| c.prepare_many(&selections(handle, &name, &indices)))?;
+        Ok(plans.into_iter().map(Plan).collect())
     }
 
     /// Transfer a plan into `out`, which must match it exactly.
