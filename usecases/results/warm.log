@@ -1,0 +1,44 @@
+== rtt50-none sdrbench/isosurface_aex.py
+nyx-logrho whole 0.28s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=3.95s total=4.81s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=2.69s total=4.10s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=1.80s total=2.62s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=1.81s total=3.09s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=0.56s total=1.61s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.43s total=1.95s tris=4861218
+isabel-QVAPOR whole 0.21s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.38s total=0.46s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.16s total=0.28s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.49s total=0.56s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.23s total=0.34s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.16s total=0.25s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.11s total=0.23s tris=437688
+miranda-density whole 0.77s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=2.61s total=2.97s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=0.67s total=1.00s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=1.15s total=1.45s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.27s total=0.54s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=0.63s total=0.94s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.12s total=0.45s tris=1084366
+== rtt100-none sdrbench/isosurface_aex.py
+nyx-logrho whole 0.52s fetch 2862906 tris
+nyx-logrho b= 8 first picked= 21941 new= 21941 bytes=60.8MiB fetch=6.70s total=7.56s tris=2862906
+nyx-logrho b= 8 moved picked= 34251 new= 12311 bytes=94.9MiB fetch=3.92s total=5.33s tris=4861218
+nyx-logrho b=16 first picked=  6738 new=  6738 bytes=125.7MiB fetch=4.09s total=4.89s tris=2862906
+nyx-logrho b=16 moved picked=  9450 new=  2712 bytes=176.3MiB fetch=3.23s total=4.52s tris=4861218
+nyx-logrho b=32 first picked=  2012 new=  2012 bytes=274.4MiB fetch=0.95s total=2.00s tris=2862906
+nyx-logrho b=32 moved picked=  2458 new=   446 bytes=335.2MiB fetch=0.74s total=2.27s tris=4861218
+isabel-QVAPOR whole 0.41s fetch 298187 tris
+isabel-QVAPOR b= 8 first picked=  1816 new=  1816 bytes=4.9MiB fetch=0.68s total=0.76s tris=298187
+isabel-QVAPOR b= 8 moved picked=  2345 new=   529 bytes=6.4MiB fetch=0.27s total=0.38s tris=437688
+isabel-QVAPOR b=16 first picked=   512 new=   512 bytes=9.0MiB fetch=0.74s total=0.81s tris=298187
+isabel-QVAPOR b=16 moved picked=   639 new=   127 bytes=11.2MiB fetch=0.33s total=0.43s tris=437688
+isabel-QVAPOR b=32 first picked=   143 new=   143 bytes=18.4MiB fetch=0.31s total=0.40s tris=298187
+isabel-QVAPOR b=32 moved picked=   170 new=    27 bytes=21.9MiB fetch=0.21s total=0.32s tris=437688
+miranda-density whole 1.82s fetch 1179000 tris
+miranda-density b= 8 first picked=  8970 new=  8970 bytes=49.7MiB fetch=4.41s total=4.77s tris=1179000
+miranda-density b= 8 moved picked=  8031 new=  1445 bytes=44.5MiB fetch=1.02s total=1.34s tris=1084366
+miranda-density b=16 first picked=  1988 new=  1988 bytes=74.2MiB fetch=1.95s total=2.25s tris=1179000
+miranda-density b=16 moved picked=  1754 new=    92 bytes=65.4MiB fetch=0.37s total=0.64s tris=1084366
+miranda-density b=32 first picked=   352 new=   352 bytes=96.1MiB fetch=1.23s total=1.54s tris=1179000
+miranda-density b=32 moved picked=   370 new=    19 bytes=100.9MiB fetch=0.22s total=0.51s tris=1084366

@@ -51,6 +51,15 @@ def minmax_table(arr, b):
     return np.stack([lo, hi], axis=-1)
 
 
+def warm(arr):
+    # A fresh connection sends little until TCP slow start opens its window, which at
+    # long RTT costs a few round trips on the first big request. A user keeps one client,
+    # so prime the control plane (a large reduce_many) and the data connections (a slab
+    # through read_into, which bypasses the cache) before timing anything.
+    minmax_table(arr, 16)
+    arr.read_into(np.empty((64, *arr.shape[1:]), arr.dtype), np.s_[:64])
+
+
 def surface(arr, table, b, iso, fetched):
     """Triangles of the iso surface from the picked blocks; fills `fetched` as a set of origins."""
     lo, hi = table[..., 0], table[..., 1]
@@ -85,6 +94,7 @@ for name, (q1, q2) in ISOS.items():
     # The isovalues come from the full field; a user would pick them from a histogram.
     with aex.Client(URL) as c:
         arr = c.open(f"sdrbench/{name}.npy")["array"]
+        warm(arr)
         t = time.perf_counter()
         whole = writable(arr[...])
         t_dl = time.perf_counter() - t
@@ -114,6 +124,7 @@ for name, (q1, q2) in ISOS.items():
         # A fresh client per block size, so the cache starts empty.
         with aex.Client(URL, cache_bytes=4 << 30) as c:
             arr = c.open(f"sdrbench/{name}.npy")["array"]
+            warm(arr)
             t = time.perf_counter()
             table = minmax_table(arr, b)
             t_table = time.perf_counter() - t
