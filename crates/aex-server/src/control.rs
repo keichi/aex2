@@ -417,7 +417,9 @@ impl AexControl for ControlService {
             aex_core::reduce(&*dataset, &layout, function, &args, limit)
         })
         .await
-        .map_err(|e| Status::internal(format!("the reduction did not finish: {e}")))?
+        // A panic is an internal failure, not a malformed frame, so it is
+        // reported as PERMANENT rather than INTERNAL (which reads as PROTOCOL).
+        .map_err(|e| Status::data_loss(format!("the reduction did not finish: {e}")))?
         .map_err(ServerError::from)?;
         Ok(Response::new(reduced_to_proto(reduced)?))
     }
@@ -444,7 +446,7 @@ impl AexControl for ControlService {
             reduce_all(&*dataset, &layouts, function, &args, limit)
         })
         .await
-        .map_err(|e| Status::internal(format!("the reductions did not finish: {e}")))??;
+        .map_err(|e| Status::data_loss(format!("the reductions did not finish: {e}")))??;
 
         // Half the message limit, as for PrepareSelections; the client splits
         // its batches to stay under it.
