@@ -4,9 +4,9 @@
 
 - PyO3 + maturin。拡張モジュール名は `aex._aex`
 - abi3 (`abi3-py311` 程度) でビルドし、Python バージョンごとの wheel を避ける
-- **ネットワーク I/O 中は必ず `py.allow_threads` で GIL を解放する**。これにより `get_async` が真に並行に動き、ユーザのバックグラウンドスレッドも止まらない
+- **ネットワーク I/O 中は必ず `py.detach` (旧 `allow_threads`) で GIL を解放する**。これにより `get_async` が真に並行に動き、ユーザのバックグラウンドスレッドも止まらない
 - `rust-numpy` で numpy 配列を扱う。Rust 側は `PyArray` から raw pointer を取り出し、`ScatterBuffer` に渡す
-- Rust のエラーは Python 例外階層 (`AexError` 基底) に変換する。`ErrorClass` ([§5.3](data-plane.md#53-フレームヘッダ-32-バイト固定)) との対応は下表の通り。すべての例外は `.error_class` 属性 (str) を持ち、ユーザコードがクラスで分岐できる
+- Rust のエラーは Python 例外階層 (`AexError` 基底) に変換する。`ErrorClass` ([§4.6](control-plane.md#46-転送計画)) との対応は下表の通り。すべての例外は `.error_class` 属性 (str) を持ち、ユーザコードがクラスで分岐できる
 
   | `ErrorClass` / gRPC | 例外 |
   |---|---|
@@ -18,7 +18,7 @@
 
 ## 9.2 既存 API (維持)
 
-v1 のコードがそのまま動くことを保証する。
+v1 のコードがそのまま動くことを保証する。ただし `GroupProxy` の反復だけは意図して変えた (下記)。
 
 ```python
 from aex import Client
@@ -90,7 +90,7 @@ data = view[0:1000]
 # 5. 転送統計 (ベンチマーク・チューニング用)
 client.stats()
 # {'bytes': 1073741824, 'wire_bytes': 1073741824, 'elapsed': 0.83,
-#  'throughput_mibps': 1233.4, 'streams': 4, 'chunks': 256, 'retries': 0, 'rtt_ms': 0.08}
+#  'throughput_mibps': 1233.4, 'streams': 8, 'chunks': 256, 'retries': 0, 'rtt_ms': 0.08}
 ```
 
 `bytes` は届けた配列の大きさ、`wire_bytes` はデータプレーンを実際に流れたペイロードで、
@@ -119,7 +119,7 @@ hi = arr.reduce_many(np.max, keys)   # ApplyFunctions。サーバで計算でき
 取りに行かない計画のために 1 往復と、サーバ側のプラン枠か (`inline_limit_bytes`
 以下なら) 丸ごとの読み出しを消費することになる。
 
-ビューに対してできるのは集約と添字だけで、`view` / `at` / `gather` / `read_into` は
+ビューに対してできるのは集約と添字だけで、`view` / `at` / `gather` / `read_into` / `reduce_many` は
 `TypeError` にする。サーバは選択の中からさらに選択できないため、ビューへの添字は
 全体を転送してからクライアントで適用する。
 
@@ -150,7 +150,7 @@ aex.set_fallback_threshold(64 * 1024 * 1024)   # 既定 64 MiB
 
 | 責務 | 層 |
 |------|-----|
-| `__getitem__` のキー解析 (slice / Ellipsis / newaxis / mask 展開) | Python |
+| `__getitem__` のキーの綴りの変換と mask の展開 (Ellipsis / newaxis はそのまま渡す) | Python |
 | `__array_function__` のディスパッチと警告 | Python |
 | 出力配列の確保 (`np.empty`) | Python |
 | 出力配列の shape / dtype の決定 | Rust (サーバ)。`Plan` を見てから確保する |
@@ -163,15 +163,16 @@ aex.set_fallback_threshold(64 * 1024 * 1024)   # 既定 64 MiB
 同じ理由で、**出力配列の shape と dtype は Python 側で計算せず、`prepare` が返した `Plan` の値をそのまま使う** ([§8.1](server-client.md#81-構成))。取得の流れは次のようになる。
 
 ```python
-def __getitem__(self, key):
-    indices, newaxes = parse_key(key, self.shape)          # Python 層
-    plan = _aex.prepare(self._handle, self._name, indices)  # 1 往復。GIL 解放
-    out = np.empty(plan.shape, dtype=plan.dtype)            # サーバの答えで確保
-    _aex.fill(plan, self._handle, self._name, indices, out) # GIL 解放
-    return out.reshape(with_newaxes(plan.shape, newaxes))
+def _fetch(self, wire_key, quality):
+    # wire_key は _to_wire(key, self.shape) の結果 (Python 層)
+    plan = self._native.prepare(self.handle, self.name, wire_key, quality)  # 1 往復。GIL 解放
+    out = np.empty(plan.shape, dtype=plan.dtype)                    # サーバの答えで確保
+    self._native.fill(plan, self.handle, self.name, wire_key, out)  # GIL 解放
+    out.flags.writeable = False
+    return out
 ```
 
-`None` (newaxis) と、単一インデックスで軸が落ちる場合の最終的な shape だけは Python 側の情報でしか決まらないため、受信後の `reshape` で与える。`reshape` はビューを返すのでコピーは発生しない。
+`None` (newaxis) と単一インデックスもそのままサーバへ渡り、`resolve` が軸の挿入と脱落を済ませた shape を返すので、受信後の `reshape` は要らない。
 
 ## 9.6 メモリ管理と寿命
 
@@ -190,8 +191,8 @@ def __getitem__(self, key):
 
 同一バッファを指す別の numpy ビューが同時に書かれるのを防ぐため、生ポインタは `rust-numpy` の `PyReadwriteArray` 経由で取り出し、実行時の借用チェックを効かせる。
 
-**GIL の扱い**: ネットワーク I/O は `py.allow_threads` で囲む。このクロージャには Python の型を持ち込めない (`Ungil` 制約) ため、渡すのは `&mut [u8]` だけとし、`PyReadwriteArray` のガードはクロージャの外で保持する。同期呼び出しである限り、呼び出し元のフレームとこのガードの両方が参照を持つので、GIL を離している間に配列が回収されることはない。
+**GIL の扱い**: ネットワーク I/O は `py.detach` で囲む。このクロージャには Python の型を持ち込めない (`Send` 制約) ため、渡すのは `&mut [u8]` だけとし、`PyReadwriteArray` のガードはクロージャの外で保持する。同期呼び出しである限り、呼び出し元のフレームとこのガードの両方が参照を持つので、GIL を離している間に配列が回収されることはない。
 
 **転送が失敗したとき**、出力バッファの内容は不定である。`__getitem__` は例外を投げて配列を返さないので影響はないが、`read_into` はユーザのバッファなので「失敗時の内容は未定義」を docstring に明記する。
 
-**`get_async` の寿命** (M5): 呼び出しが返った後もバッファが生き続ける必要があるため、Future オブジェクトが Rust 側で `Py<PyArray>` の強参照を保持する。Python 側で `del` されても参照数は落ちない。さらに [§5.3](data-plane.md#53-フレームヘッダ-32-バイト固定) の drain 規則により、中断時もバッファの解放は drain 完了より後でなければならない。したがって Future の `Drop` と `cancel` は drain の完了を待つ (待っている間は GIL を離す)。
+**`get_async` の寿命** (M5): `get_async` は `Client` が持つ `ThreadPoolExecutor` のワーカーで `__getitem__` を呼び、`concurrent.futures.Future` を返すだけである。出力配列はワーカーの中で確保され、転送はそのワーカー上の同期呼び出しなので、上の寿命の議論がそのまま成り立つ。Rust 側に Future は無く、[§5.3](data-plane.md#53-フレームヘッダ-32-バイト固定) の drain 規則のためにバッファを延命する仕組みも要らない。`Client.close()` は executor を閉じ、実行中の `get_async` の完了を待つ。
