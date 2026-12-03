@@ -95,7 +95,7 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
              │ gRPC                   │ 生TCP (並列・多重化)
              │ ・OpenFile             │ ・FETCH{request_id, range}
              │ ・GetItem              │ ・DATA{request_id, offset, len}
-             │ ・PrepareSelection ────┼──→ TransferPlan{ticket, chunks}
+             │ ・PrepareSelection ────┼──→ TransferPlan{ticket, total_bytes}
              │ ・ApplyFunction        │
              ▼                        ▼
 ┌──────────────────────── Server (Rust) ───────────────────────────────┐
@@ -132,7 +132,7 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 |---|---|
 | `aex-core` | 共通型、選択の解決、バックエンド (`.npy` / HDF5 / Zarr)、集約、コーデック |
 | `aex-wire` | データプレーンのフレームとハンドシェイク (サーバとクライアントで共用) |
-| `aex-proto` | `protos/aex.proto` から tonic-build で生成したコード |
+| `aex-proto` | `protos/aex.proto` から tonic-prost-build で生成したコード |
 | `aex-server` | gRPC サービス、セッションと転送計画、データプレーンの送信スレッド |
 | `aex-client` | Rust クライアント。Python から独立して使える |
 | `aex-py` | PyO3 バインディング (`aex._aex`)。Python 層は `python/aex/` |
@@ -176,7 +176,7 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 | 論理バイト列 | 転送対象の配列を C 順で平坦化した仮想的な連続バイト列。すべてのオフセットの基準 |
 | 断片 (Fragment) | 論理バイト列の一部と、ソース上の連続領域との対応 |
 | チャンク | 論理バイト列を分割した転送単位。既定 4 MiB |
-| 転送計画 (TransferPlan) | 選択の解決結果。dtype / shape / チャンク分割 / チケットを含む |
+| 転送計画 (TransferPlan) | 選択の解決結果。dtype / shape / 論理バイト列の総長 / codec / 適用品質 / チケットを含む。チャンク分割は含まない |
 | チケット | 1 転送に対する capability。データプレーンで提示する |
-| credit | 1 接続が完了を待たずに投入してよい `FETCH` の数。RTT 隠蔽の深度 |
+| credit | 1 接続が完了を待たずに抱えてよい in-flight 量。`FETCH` の個数ではなく `credit × chunk_bytes` バイトとして効く。RTT 隠蔽の深度 |
 | ワークスティーリング | 接続スレッドが共有キューから次のチャンクを取る動的割り当て方式 |
