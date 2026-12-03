@@ -1,4 +1,4 @@
-# 13. 実装マイルストーン
+# 12. 実装マイルストーン
 
 各マイルストーンは「動作するものが手元に残る」粒度で区切る。
 
@@ -22,7 +22,7 @@
 ## M2: データプレーン (最小)
 
 - `aex-wire`: ハンドシェイク、フレーム encode/decode、性質テスト
-- `PrepareSelection` と `SelectionLayout` (`Contiguous` のみ)、小さい選択の inline 返却 ([§5.6.2](control-plane.md#562-小さい選択の-inline-返却))
+- `PrepareSelection` と `SelectionLayout` (`Contiguous` のみ)、小さい選択の inline 返却 ([§4.6.2](control-plane.md#462-小さい選択の-inline-返却))
 - **単一接続**、単一チャンク、`FETCH` → `DATA` の往復
 - サーバ: `pread` → 読みバッファ → `writev(header, buf)`
 - クライアント: `ScatterBuffer` への `read_exact`
@@ -31,12 +31,12 @@
 
 ## M3: Python バインディング
 
-- `aex-client` に `Plan` / `prepare` / `fill` を公開 ([§9.1](server-client.md#91-構成))。出力配列を plan の shape と dtype で確保するため
+- `aex-client` に `Plan` / `prepare` / `fill` を公開 ([§8.1](server-client.md#81-構成))。出力配列を plan の shape と dtype で確保するため
 - PyO3 + maturin、`aex._aex` 拡張モジュール
 - Python 層: `Client` / `FileProxy` / `GroupProxy` / `ArrayProxy`
 - `__getitem__` のキー解析 (Ellipsis / newaxis / mask を含む)
 - `__array_function__` とフォールバック警告
-- 出力バッファの検証と GIL 解放 ([§10.6](python.md#106-メモリ管理と寿命))
+- 出力バッファの検証と GIL 解放 ([§9.6](python.md#96-メモリ管理と寿命))
 - v1 の pytest 移植、numpy 差分テスト
 
 **完了条件**: v1 のテストスイートが v2 で通る。`benchmarks/run_benchmarks.py` が v2 で動く
@@ -75,7 +75,7 @@
 
 ## M7 適応品質 (誤差上限)
 
-- `Codec` の上のコーデック層。アルゴリズムは外部ライブラリに委ねる ([第 5.5.1 節](quality.md#551-error_bound-の実装))
+- `Codec` の上のコーデック層。アルゴリズムは外部ライブラリに委ねる ([第 4.5.1 節](quality.md#451-error_bound-の実装))
 - SZ3 バインディング (`sz` feature、既定 OFF)
 - ブロックヘッダ、行境界での読みピースの切り出し、送受信経路
 - 圧縮率・スループット・CPU の測定と、圧縮が勝ちに転じる帯域・RTT の特定
@@ -107,7 +107,7 @@
 同じ土俵で比べられる
 
 **完了**。可逆圧縮・間引き・量子化を入れなかった理由と測定は
-[§5.5.2](quality.md#552-gzip) にある。
+[§4.5.2](quality.md#452-gzip) にある。
 
 ## M10 属性
 
@@ -117,7 +117,7 @@
 **完了条件**: データセット・グループ・netCDF のグローバル属性が Python に届き、
 `_FillValue` が変数と同じ dtype で読める
 
-**完了**。次元名の扱いは [第 14.1 節](future.md#141-先送り項目と拡張の枠) に残してある。
+**完了**。次元名の扱いは [第 13.1 節](future.md#131-先送り項目と拡張の枠) に残してある。
 
 ## M11 Zarr バックエンド
 
@@ -133,7 +133,7 @@ Python から取得できる
 ## M12 クライアント側キャッシュ
 
 - `_aex.resolve` が軸ごとの `AxisSel` を返す
-- Python 層のキャッシュ ([§10.7](client-cache.md#107-クライアント側キャッシュ)): 包含判定、キーの書き換え、LRU、`Client(cache_bytes=...)`、
+- Python 層のキャッシュ ([§9.7](client-cache.md#97-クライアント側キャッシュ)): 包含判定、キーの書き換え、LRU、`Client(cache_bytes=...)`、
   `stats()["cache"]`
 - `gather` / `get_async` / `read_into` の経路
 - numpy を正解にしたランダムな差分テスト

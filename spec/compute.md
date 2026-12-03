@@ -1,6 +1,6 @@
-# 5.7–5.8 サーバサイド計算
+# 4.7–4.8 サーバサイド計算
 
-## 5.7 サーバサイド計算
+## 4.7 サーバサイド計算
 
 ```proto
 message FunctionArgument {
@@ -33,7 +33,7 @@ message ApplyFunctionReply {
 
 v1 は `ApplyFunction` が常に**データセット全体**を読んでから関数を適用していた (`dataset.get_full_array()`)。v2 では `indices` を受け取り、選択に対して集約できるようにする。`np.sum(arr[0:100])` が 100 行だけ読んで済む。
 
-`inline_limit` は [§8.2](server-client.md#82-設定項目) の `inline_limit_bytes` (既定 64 KiB) を共有する。初版で実装する集約関数は結果が小さいものに限るため、`plan` 経路は使われない (フィールドのみ確保)。
+`inline_limit` は [§7.2](server-client.md#72-設定項目) の `inline_limit_bytes` (既定 64 KiB) を共有する。初版で実装する集約関数は結果が小さいものに限るため、`plan` 経路は使われない (フィールドのみ確保)。
 
 **多数の選択への同じ集約 (`ApplyFunctions`)**。1 個のデータセットの N 個の選択に同じ
 関数と引数をかけ、1 往復で N 個の結果を返す。`PrepareSelections` と同じ形で、結果は
@@ -65,7 +65,7 @@ message ApplyFunctionsReply { repeated ApplyFunctionReply results = 1; }
   そのまま上乗せされる (海面水温の月平均は約 116 個で、往復 100 ms なら約 12 秒)。
   それ以上重ねないのは、サーバが 1 個ごとに全コアを使うため
 
-## 5.8 実装する集約関数
+## 4.8 実装する集約関数
 
 | 分類 | 関数 |
 |------|------|
@@ -78,7 +78,7 @@ message ApplyFunctionsReply { repeated ApplyFunctionReply results = 1; }
 
 いずれも `axis` (int / tuple / None) と `keepdims` に対応する。`median` / `sort` / `argsort` / `cumsum` 系は初版では**未実装**とし、クライアントは警告付きでローカルフォールバックする。
 
-**numpy とのセマンティクス一致**は差分テスト ([第 11 章](testing.md#11-テスト戦略)) で保証する。特に以下に注意する。
+**numpy とのセマンティクス一致**は差分テスト ([第 10 章](testing.md#10-テスト戦略)) で保証する。特に以下に注意する。
 
 - 空配列に対する `max`/`min` はエラー、`sum` は 0、`all` は True
 - `mean`/`std`/`var` の整数入力は float64 で計算する

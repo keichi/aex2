@@ -1,8 +1,8 @@
 # サーバと Rust クライアント
 
-## 8. サーバ実装
+## 7. サーバ実装
 
-### 8.1 構成
+### 7.1 構成
 
 ```rust
 // コントロールプレーン: tokio + tonic
@@ -38,7 +38,7 @@ fn data_plane_listener(registry: Arc<TransferRegistry>, cfg: Arc<ServerConfig>) 
 
 `TransferRegistry` はコントロールプレーンとデータプレーンの唯一の共有点である。`PrepareSelection` が書き込み、データプレーンのスレッドが読む。`DashMap` による細粒度ロックとし、転送中にロックを保持しない (`Arc<TransferEntry>` を取り出してからロックを解放する)。
 
-### 8.2 設定項目
+### 7.2 設定項目
 
 ```toml
 [server]
@@ -48,7 +48,7 @@ data_advertise_host = ""        # 空ならクライアントから見たコン�
 
 [server.limits]
 max_sessions             = 64
-max_fancy_indices        = 262144   # 1 選択あたりの展開後インデックス数の上限 (§5.4)
+max_fancy_indices        = 262144   # 1 選択あたりの展開後インデックス数の上限 (§4.4)
 grpc_max_message_bytes   = 4194304  # gRPC の受信メッセージ上限
 max_streams_per_session  = 32
 max_transfers_per_session = 1024
@@ -59,9 +59,9 @@ transfer_ttl_sec         = 60
 [server.transfer]
 default_chunk_bytes = 4194304   # 4 MiB
 max_fetch_bytes     = 16777216  # 1 回の FETCH で受け付ける上限
-inline_limit_bytes  = 65536     # これ以下の選択は TransferPlan に inline 返却 (§5.6.2)。
+inline_limit_bytes  = 65536     # これ以下の選択は TransferPlan に inline 返却 (§4.6.2)。
                                 # ApplyFunction の inline 上限も兼ねる
-decode_cache_bytes  = 1073741824  # 伸長済みチャンクの LRU (第 7.4 節)。HDF5 の圧縮データセットが使う
+decode_cache_bytes  = 1073741824  # 伸長済みチャンクの LRU (第 6.4 節)。HDF5 の圧縮データセットが使う
 
 [server.tcp]
 sndbuf     = 0                  # 0 = OS 既定
@@ -75,9 +75,9 @@ roots = ["/data"]               # この配下のみ open を許可する
 
 ---
 
-## 9. Rust クライアント
+## 8. Rust クライアント
 
-### 9.1 構成
+### 8.1 構成
 
 ```rust
 pub struct Client {
@@ -142,9 +142,9 @@ pub struct Plan {
 
 **転送関数が出力バッファを引数に取る**のが設計の要点である。クライアントライブラリ側で確保して返す形にすると、Python の numpy 配列へ渡す際にコピーが 1 回入る。呼び出し側 (= Python の `np.empty`) が確保したメモリに直接書くことで、これを避ける。
 
-**`prepare` と `fill` を分けて公開する**のは、出力バッファの shape と dtype をサーバの答えで決めるためである ([§10.5](python.md#105-python-層と-rust-層の責務分担))。往復回数は変わらない — `read_selection_into` も内部で `prepare` を 1 回呼ぶだけであり、分割は確保処理をその間に挟む口を開けるだけである。分けない場合、呼び出し側は選択結果の shape を自分で計算して確保することになり、サーバ側の正規化と二重実装になる。さらに、適応品質を要求すると `Plan` の dtype と shape は要求と異なりうるため、確保の前に plan を見られなければ `at(dtype=...)` を載せられない。
+**`prepare` と `fill` を分けて公開する**のは、出力バッファの shape と dtype をサーバの答えで決めるためである ([§9.5](python.md#95-python-層と-rust-層の責務分担))。往復回数は変わらない — `read_selection_into` も内部で `prepare` を 1 回呼ぶだけであり、分割は確保処理をその間に挟む口を開けるだけである。分けない場合、呼び出し側は選択結果の shape を自分で計算して確保することになり、サーバ側の正規化と二重実装になる。さらに、適応品質を要求すると `Plan` の dtype と shape は要求と異なりうるため、確保の前に plan を見られなければ `at(dtype=...)` を載せられない。
 
-### 9.2 転送の流れ
+### 8.2 転送の流れ
 
 ```
 prepare(sel):
@@ -153,10 +153,10 @@ prepare(sel):
 
 fill(plan, dst):
   2. dst.len() == plan.total_bytes を検証
-  3. plan.inline_data が非空なら (小さい選択、§5.6.2):
+  3. plan.inline_data が非空なら (小さい選択、§4.6.2):
        dst へコピーして即 return。データプレーンを使わない
   4. ScatterBuffer::new(dst)
-  5. 接続数・credit・ConnectReply.max_fetch_bytes から chunk_bytes を決め (第 6.4 節)、
+  5. 接続数・credit・ConnectReply.max_fetch_bytes から chunk_bytes を決め (第 5.4 節)、
      チャンクタスクを生成して queue へ
   6. 各接続スレッドを起床:
        while let Some(task) = queue.pop() {
@@ -169,11 +169,11 @@ fill(plan, dst):
      `wire_bytes` は実際に線を流れたペイロード長で、圧縮された転送では `bytes` より小さい
 ```
 
-転送の終わりにサーバへ通知することはしない ([§5.6.1](control-plane.md#561-plan-のライフサイクルと明示解放の不在))。plan は TTL と LRU で回収される。
+転送の終わりにサーバへ通知することはしない ([§4.6.1](control-plane.md#461-plan-のライフサイクルと明示解放の不在))。plan は TTL と LRU で回収される。
 
 `prepare_many` / `fill_many` (gather) は step 1 を `PrepareSelections` の 1 往復に置き換え、得られた plan のうち inline でないものだけを 1 つのチャンクキューへまとめて投入する。これにより N 個の選択が N × RTT ではなく 1 往復 + 転送で完了し、かつ全接続を N 個の選択にまたがって使い切れる。
 
-### 9.3 クライアント設定
+### 8.3 クライアント設定
 
 ```rust
 pub struct ClientConfig {
@@ -182,7 +182,7 @@ pub struct ClientConfig {
     pub credit:         u32,     // 既定 16 (M6 の掃引で決定。自動計算は入れていない)
     pub connect_timeout: Duration,
     // codec を選ぶ設定項目は無い。可逆 codec が 1 つも実装されておらず、
-    // 非可逆のものは転送ごとに `at(codec=...)` で選ぶ (§5.5.1)
+    // 非可逆のものは転送ごとに `at(codec=...)` で選ぶ (§4.5.1)
     pub max_retries:    u32,     // チャンク再送の上限。既定 3
 }
 ```

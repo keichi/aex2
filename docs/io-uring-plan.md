@@ -108,7 +108,7 @@ fn extents(&self, layout: &SelectionLayout, offset: u64, len: u64) -> Option<Ext
   情報も返す
 - npy は実装する。HDF5 は非圧縮・連続格納のデータセットだけ実装し、圧縮チャンクは
   `None` (デコードキャッシュ経由の `read_range`)
-- SPEC §7.1 の `zero_copy_source()` と同じ発想で、トレイトの既存部分は変えない
+- SPEC §6.1 の `zero_copy_source()` と同じ発想で、トレイトの既存部分は変えない
 
 ### 4.3 段階 1: 読みだけ ring
 
@@ -333,7 +333,7 @@ VM は揺れが大きいので、比較する 2 方式は交互に測る ([mdx2 
 ### 5.6 結果の記録
 
 `docs/benchmark-uring.md` に、既存の測定文書と同じ体裁 (結論を先に、測定環境、表、
-再現方法) で書く。README の「状態」と「チューニング」節、SPEC の該当節 (§6.5 周辺) は、
+再現方法) で書く。README の「状態」と「チューニング」節、SPEC の該当節 (§5.5 周辺) は、
 既定値を変えるときにだけ更新する。
 
 ## 6. 作業上の約束 (Claude Code 向け)

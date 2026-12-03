@@ -71,11 +71,11 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 ```
 
 なお、Python API を v1 と互換に保つことで、同一のベンチマークスクリプトから両者を測定し、
-改善幅を定量比較できるようにする ([第 12 章](spec/testing.md#12-ベンチマーク計画))。
+改善幅を定量比較できるようにする ([第 11 章](spec/testing.md#11-ベンチマーク計画))。
 
 ---
 
-## 3. 全体アーキテクチャ
+## 2. 全体アーキテクチャ
 
 ```
 ┌──────────────────────── Client (Rust + PyO3) ────────────────────────┐
@@ -116,17 +116,17 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-### 3.1 プレーン分離の要点
+### 2.1 プレーン分離の要点
 
 **コントロールプレーン (gRPC)** は「何を送るか」を決める。セッション確立、ファイル操作、メタデータ取得、選択の解決、転送計画の発行。メッセージは小さく往復も少ないため、gRPC の利便性 (スキーマ、コード生成、エラーモデル、将来の多言語クライアント) をそのまま享受できる。
 
-**データプレーン (生 TCP)** は「どう送るか」だけを担う。設計原則は[第 6.1 節](spec/data-plane.md#61-設計原則)に示す。
+**データプレーン (生 TCP)** は「どう送るか」だけを担う。設計原則は[第 5.1 節](spec/data-plane.md#51-設計原則)に示す。
 
 分離の本質的な利点は、**データが protobuf のエンコード/デコードを一切通らない**ことにある。Arrow Flight が `data_body` フィールドに対して行っている最適化を、独自プロトコルとして素直に実装する形になる。
 
 ---
 
-## 4. リポジトリ構成
+## 3. リポジトリ構成
 
 | クレート | 役割 |
 |---|---|
@@ -137,7 +137,7 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 | `aex-client` | Rust クライアント。Python から独立して使える |
 | `aex-py` | PyO3 バインディング (`aex._aex`)。Python 層は `python/aex/` |
 
-### 4.1 クレート分割の理由
+### 3.1 クレート分割の理由
 
 - `aex-core`: サーバ専用ロジック (バックエンド、選択解決、集約) を tokio/tonic から独立させ、単体テストを高速に回せるようにする
 - `aex-wire`: ワイヤフォーマットをサーバとクライアントで**同一コードから**生成する。フォーマット不整合はプロトコル実装の最大のバグ源であり、定義を共有することで構造的に防ぐ
@@ -145,25 +145,25 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 
 ---
 
-## 5〜14. 各部の仕様
+## 4〜13. 各部の仕様
 
-第 5 章以降は `spec/` に分けてある。節番号は分割前のものを保っている。
+第 4 章以降は `spec/` に分けてある。
 
 | ファイル | 内容 |
 |---|---|
-| [spec/control-plane.md](spec/control-plane.md) | 5. コントロールプレーン (gRPC): サービス定義、セッション、選択、転送計画 |
-| [spec/quality.md](spec/quality.md) | 5.5 適応品質: 誤差上限 (SZ3 / ZFP)、GZIP、DTYPE_CAST |
-| [spec/compute.md](spec/compute.md) | 5.7〜5.8 サーバサイド計算と集約関数 |
-| [spec/data-plane.md](spec/data-plane.md) | 6. データプレーン (生 TCP): フレーム、多重化、送受信パス |
-| [spec/backends.md](spec/backends.md) | 7.1〜7.4 バックエンドのトレイト、`.npy`、選択の解決、デコードキャッシュ |
-| [spec/hdf5.md](spec/hdf5.md) | 7.5 HDF5 バックエンド |
-| [spec/zarr.md](spec/zarr.md) | 7.6 Zarr バックエンド |
-| [spec/server-client.md](spec/server-client.md) | 8. サーバ実装、9. Rust クライアント |
-| [spec/python.md](spec/python.md) | 10.1〜10.6 Python バインディングと API |
-| [spec/client-cache.md](spec/client-cache.md) | 10.7 クライアント側キャッシュ |
-| [spec/testing.md](spec/testing.md) | 11. テスト戦略、12. ベンチマーク計画 |
-| [spec/milestones.md](spec/milestones.md) | 13. 実装マイルストーン |
-| [spec/future.md](spec/future.md) | 14. 未決事項・将来課題 |
+| [spec/control-plane.md](spec/control-plane.md) | 4. コントロールプレーン (gRPC): サービス定義、セッション、選択、転送計画 |
+| [spec/quality.md](spec/quality.md) | 4.5 適応品質: 誤差上限 (SZ3 / ZFP)、GZIP、DTYPE_CAST |
+| [spec/compute.md](spec/compute.md) | 4.7〜4.8 サーバサイド計算と集約関数 |
+| [spec/data-plane.md](spec/data-plane.md) | 5. データプレーン (生 TCP): フレーム、多重化、送受信パス |
+| [spec/backends.md](spec/backends.md) | 6.1〜6.4 バックエンドのトレイト、`.npy`、選択の解決、デコードキャッシュ |
+| [spec/hdf5.md](spec/hdf5.md) | 6.5 HDF5 バックエンド |
+| [spec/zarr.md](spec/zarr.md) | 6.6 Zarr バックエンド |
+| [spec/server-client.md](spec/server-client.md) | 7. サーバ実装、8. Rust クライアント |
+| [spec/python.md](spec/python.md) | 9.1〜9.6 Python バインディングと API |
+| [spec/client-cache.md](spec/client-cache.md) | 9.7 クライアント側キャッシュ |
+| [spec/testing.md](spec/testing.md) | 10. テスト戦略、11. ベンチマーク計画 |
+| [spec/milestones.md](spec/milestones.md) | 12. 実装マイルストーン |
+| [spec/future.md](spec/future.md) | 13. 未決事項・将来課題 |
 
 ---
 

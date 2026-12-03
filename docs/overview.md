@@ -51,7 +51,7 @@ gzip を選べ、帯域の狭い回線では無損失より速く届く ([SZ3 �
   h5py と同じ `Mapping` で、反復は子の名前を返す (v1 はプロキシを返した)。性能用 API として
   `read_into` / `gather` / `get_async` / `at()` (適応品質) / `client.stats()`、
   および取得済みの結果を使い回す `Client(cache_bytes=...)` (既定 0 = 無効)。
-  `np.sum` などの集約 (SPEC §5.8) はサーバで計算し、`arr.view[0:100]` で転送せずに
+  `np.sum` などの集約 (SPEC §4.8) はサーバで計算し、`arr.view[0:100]` で転送せずに
   選択へ集約できる
 
 ## この時点での制限
@@ -107,16 +107,16 @@ gzip を選べ、帯域の狭い回線では無損失より速く届く ([SZ3 �
 
 - 対象 OS は Linux (最適化対象) と macOS。`pread` を使うため Unix 系に限る
 - 対応形式は `.npy`、HDF5 (netCDF-4 を含む)、Zarr v3。Zarr v2 と netCDF-3 は
-  将来課題 (SPEC §14.1)
+  将来課題 (SPEC §13.1)
 - Zarr のコーデックは `bytes` / 恒等 `transpose` / gzip / zstd / crc32c と
   `sharding_indexed`。blosc と入れ子の shard は未対応で、open 時に理由を付けて
   拒否する。ストアはローカルディレクトリのみで、S3/HTTP ストアは扱わない
 - Zarr の属性は JSON なので要素型が無い。整数は `INT64`、他の数値は `FLOAT64` に
   なる。文字列の配列や入れ子のオブジェクトは HDF5 と同じく黙って落ちる
 - HDF5 の圧縮フィルタは deflate / shuffle / fletcher32 のみ。compact・virtual・
-  外部ファイル格納のデータセットと external link は非対応 (SPEC §7.5)
+  外部ファイル格納のデータセットと external link は非対応 (SPEC §6.5)
 - 読み出し専用
-- fortran order の `.npy` と、ビッグエンディアンのデータは非対応 (SPEC §7.2, §7.5)
+- fortran order の `.npy` と、ビッグエンディアンのデータは非対応 (SPEC §6.2, §6.5)
 - データプレーンは平文。認証はセッショントークンと転送ごとの ticket のみで、
   「少数クライアント・信頼できる環境」を前提とする。厳密なマルチテナント制御や
   暗号化は行わない (TLS は HELLO の `flags` に枠のみ確保)

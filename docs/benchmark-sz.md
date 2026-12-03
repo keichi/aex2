@@ -1,6 +1,6 @@
 # 誤差保証圧縮 (SZ3) はどこから勝つか
 
-`at(abs_error=...)` を SZ3 で実装した ([SPEC 第 5.5.1 節](../spec/quality.md#551-error_bound-の実装)) ので、
+`at(abs_error=...)` を SZ3 で実装した ([SPEC 第 4.5.1 節](../spec/quality.md#451-error_bound-の実装)) ので、
 **何をどれだけ削り、その代わりに何を払い、どの回線で差し引き勝つのか**を測る。
 測定日 2026-09-20。
 

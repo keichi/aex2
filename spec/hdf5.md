@@ -1,8 +1,8 @@
-# 7.5 HDF5 バックエンド
+# 6.5 HDF5 バックエンド
 
 `hdf5` cargo feature で有効になる (libhdf5 1.14 以降が要る)。netCDF-4 は中身が HDF5 なので同じバックエンドで開く。形式名 `hdf5` / `h5` / `he5` / `nc` / `netcdf4` と、同名の拡張子がこれに対応する。feature なしでビルドしたサーバは、これらを `REQUEST` で拒否する。
 
-**libhdf5 はメタデータにしか使わない。** libhdf5 はスレッドセーフビルドでもプロセス全体で 1 本のロックに直列化されており、データを `H5Dread` で読むと全データ接続がこのロックに並び、[第 6.4 節](data-plane.md#64-多重化とスケジューリング)の並列転送が無意味になる。HDF5 2.3 で入る内部スレッドプールも「1 回の読み出しの内側」を並列化するもので、複数の接続スレッドが別々に読む本設計の形ではロックは外れない。そこで、既存の実装で性能を要するもの (hidefix、pyFAI の direct chunk read、kerchunk) と同じく、次のように分担する。
+**libhdf5 はメタデータにしか使わない。** libhdf5 はスレッドセーフビルドでもプロセス全体で 1 本のロックに直列化されており、データを `H5Dread` で読むと全データ接続がこのロックに並び、[第 5.4 節](data-plane.md#54-多重化とスケジューリング)の並列転送が無意味になる。HDF5 2.3 で入る内部スレッドプールも「1 回の読み出しの内側」を並列化するもので、複数の接続スレッドが別々に読む本設計の形ではロックは外れない。そこで、既存の実装で性能を要するもの (hidefix、pyFAI の direct chunk read、kerchunk) と同じく、次のように分担する。
 
 - libhdf5 (`hdf5-metno` クレート): 階層、dtype、shape、ストレージの形式、フィルタ、fill value、データのファイル内位置 (chunked ならチャンク索引) の取得。コントロールプレーンからだけ呼ぶ
 - 自前: libhdf5 とは別に開いた `File` から `read_exact_at` (pread) で読み、フィルタも自前で外す。libhdf5 のロックに触れない
@@ -13,7 +13,7 @@
 pub struct Hdf5File {
     file:     hdf5::File,        // メタデータ用。呼ぶたびにグローバルロックを取る
     raw:      Arc<File>,         // データ用。このファイルから開いた全データセットで共有
-    cache:    Arc<DecodeCache>,  // サーバ全体で共有 (第 7.4 節)
+    cache:    Arc<DecodeCache>,  // サーバ全体で共有 (第 6.4 節)
     datasets: Mutex<HashMap<String, Arc<Hdf5Dataset>>>,  // パスごとに 1 回だけ開く
 }
 
@@ -31,7 +31,7 @@ enum Storage {
 | contiguous | `H5Dget_offset` の位置から pread。開封時に `offset + データ長 <= ファイル長` を検証する |
 | contiguous (未割り当て) | fill value の繰り返しを返す。fill value が未定義なら 0 (libhdf5 と同じ) |
 | chunked (フィルタなし) | チャンク索引から位置を引き、pread で呼び出し側のバッファへ直接読む |
-| chunked (deflate / shuffle / fletcher32) | pread したチャンクのフィルタを自前で逆順に外し (チャンクごとの `filter_mask` で飛ばされたものは除く)、[第 7.4 節](backends.md#74-デコードキャッシュ-圧縮バックエンド向け)のキャッシュに載せてから必要な範囲を写す |
+| chunked (deflate / shuffle / fletcher32) | pread したチャンクのフィルタを自前で逆順に外し (チャンクごとの `filter_mask` で飛ばされたものは除く)、[第 6.4 節](backends.md#64-デコードキャッシュ-圧縮バックエンド向け)のキャッシュに載せてから必要な範囲を写す |
 | chunked (書かれていないチャンク) | fill value の繰り返しを返す |
 | chunked (その他のフィルタ: szip、lzf、blosc、nbit、scale-offset、プラグイン) | 拒否 |
 | compact / virtual / 外部ファイル格納 | 拒否 |
@@ -40,7 +40,7 @@ enum Storage {
 
 **論理位置からチャンクへ**: `read_src(at, buf)` は要素の多次元添字からチャンク番号とチャンク内の位置を求め、同じチャンク内で連続する区間を 1 回で写す。チャンクがある軸の全長をちょうど覆う (パディングがない) 場合はその軸をまたいで区間が続くので、行ごとにキャッシュを引かずに済む。端のチャンクも HDF5 ではチャンク全体の大きさで格納されている。
 
-**dtype の対応づけ**: 整数・浮動小数 (half を含む)・h5py の bool (enum `FALSE=0, TRUE=1`)・h5py の複素数 (compound `r`, `i`) を[第 7.2 節](backends.md#72-npy-バックエンド)の `DataType` へ写す。1 バイトより大きいビッグエンディアンの型、文字列、その他の compound / enum / 参照は `UnsupportedDType` とする。HDF5 2.x のネイティブ複素数型は、`hdf5-metno` が型記述に変換できないため現状は拒否される。
+**dtype の対応づけ**: 整数・浮動小数 (half を含む)・h5py の bool (enum `FALSE=0, TRUE=1`)・h5py の複素数 (compound `r`, `i`) を[第 6.2 節](backends.md#62-npy-バックエンド)の `DataType` へ写す。1 バイトより大きいビッグエンディアンの型、文字列、その他の compound / enum / 参照は `UnsupportedDType` とする。HDF5 2.x のネイティブ複素数型は、`hdf5-metno` が型記述に変換できないため現状は拒否される。
 
 **階層表現**: HDF5 の階層をそのまま見せる。`list_children` は名前順で、配信できない子 (未対応 dtype、壊れたリンク、名前付き型) は一覧から除外する。1 個の文字列データセットのために兄弟全部が見えなくなるのを避けるためで、そのパスを直接 `get_item` すれば理由付きのエラーが返る。
 
