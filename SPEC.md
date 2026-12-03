@@ -3,9 +3,7 @@
 **Array Exchange v2 — Rust 実装・コントロール/データプレーン分離版**
 
 - 対象プロジェクト: 探索的データ分析のための広域科学データ流通基盤 (JST ACT-X / AI共生社会を拓くサイバーインフラストラクチャ)
-- 前身: `/Users/keichi/Projects/aex` (Python + gRPC 実装)
-- 本リポジトリ: `/Users/keichi/Projects/aex2` (新規)
-- 状態: 設計フェーズ / 未実装
+- 前身: AEX v1 (Python + gRPC 実装)
 
 ---
 
@@ -25,7 +23,7 @@ v1 は機能面では以下を達成している。
 - 4 バックエンド (NumPy `.npy` / HDF5 / netCDF4 / Zarr) のプラグイン抽象化
 - `__getitem__` / `__array_function__` による numpy 互換のクライアント API
 
-一方、転送性能が要求水準に達していない。`docs/throughput-research.md` の調査および現行コードの読解から、律速要因と AEX2 での対処は以下と整理される。
+一方、転送性能が要求水準に達していない。v1 リポジトリの `docs/throughput-research.md` の調査および現行コードの読解から、律速要因と AEX2 での対処は以下と整理される。
 
 | # | v1 の律速要因 | 影響 | v2 の対処 |
 |---|--------------|------|-----------|
@@ -69,37 +67,11 @@ npy (File)
   → read_exact(&mut np_array[off..])  [コピー 3: カーネル → 出力 numpy 配列]
 合計 3 回。**ユーザ空間内のコピーはゼロ** (すべてカーネル境界をまたぐもので、
 TCP を使う限り最低 2 回は必須)。読みバッファは使い回すためアロケーションもゼロ。
-加えて並列 4 ストリーム。
+加えて並列ストリーム。
 ```
 
 なお、Python API を v1 と互換に保つことで、同一のベンチマークスクリプトから両者を測定し、
 改善幅を定量比較できるようにする ([第 12 章](spec/testing.md#12-ベンチマーク計画))。
-
----
-
-## 2. 設計上の決定事項
-
-本設計書を書くにあたって確定した方針を先に列挙する。
-
-| 項目 | 決定 | 備考 |
-|------|------|------|
-| リポジトリ | `aex2` を新規に立ち上げ | `aex` は比較用ベースラインとして保存 |
-| サーバ/クライアント実装言語 | Rust | |
-| Python 連携 | PyO3 + maturin | `rust-numpy` で ndarray 相互運用 |
-| コントロールプレーン | gRPC (tonic) を維持 | v1 の `aex.proto` を拡張 |
-| データプレーン | 生 TCP の独自フレームプロトコル | |
-| データプレーン接続モデル | 常設コネクションプール + request_id 多重化 | [§6.4](spec/data-plane.md#64-多重化とスケジューリング) |
-| データプレーン認証 | チケット (ワンタイムトークン) のみ、平文転送 | [§6.2](spec/data-plane.md#62-接続確立-ハンドシェイク)。TLS は枠のみ確保 |
-| 対応フォーマット | **`.npy` のみ** | [§7.1](spec/backends.md#71-トレイト設計)。トレイト設計は 4 種を見据える |
-| 書き込み | 非対応 (読み出し専用) | プロトコルは双方向定義可能な形に |
-| サーバサイド計算 | 主要な集約関数のみ | [§5.8](spec/compute.md#58-実装する集約関数) |
-| 可逆圧縮 | `GZIP` のみ (既定 ON、ベースライン用)。LZ4 / ZSTD は実装しない | [§5.5.2](spec/quality.md#552-gzip)、[§14.1](spec/future.md#141-先送り項目と拡張の枠) |
-| 適応品質 | 誤差上限を SZ3 と ZFP で実装 (`sz` / `zfp` feature、既定 OFF)。dtype キャストは既定 ON。値域相対は枠のみ | [§5.5.1](spec/quality.md#551-error_bound-の実装)、[§5.5.3](spec/quality.md#553-dtype_cast)、[§14.1](spec/future.md#141-先送り項目と拡張の枠) |
-| 対象 OS | Linux を最適化対象、macOS でも動作 | OS 固有機能は feature フラグで分離 |
-| Python API | v1 の API を維持し、性能用 API を**追加** | [§10.2](spec/python.md#102-既存-api-維持)、[§10.3](spec/python.md#103-追加-api-性能用) |
-| numpy 未対応関数 | 警告を出してローカルフォールバック | [§10.4](spec/python.md#104-未対応-numpy-関数のフォールバック) |
-| 想定規模 | 少数クライアント・信頼できる環境 | 厳密なマルチテナント制御は行わない |
-| 性能検証環境 | 手元の Mac (localhost)、学内 LAN クラスタ | [§12.2](spec/testing.md#122-測定環境)。WAN は将来 |
 
 ---
 
@@ -156,61 +128,14 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 
 ## 4. リポジトリ構成
 
-```
-aex2/
-├── Cargo.toml                    # workspace root
-├── pyproject.toml                # maturin ビルド設定
-├── SPEC.md                       # 本書 (入口)
-├── spec/                         # 本書の各部
-├── README.md
-├── protos/
-│   └── aex.proto                 # コントロールプレーン定義
-├── crates/
-│   ├── aex-core/                 # 共通型・バックエンドトレイト
-│   │   └── src/
-│   │       ├── dtype.rs          # DType 定義と numpy descr 変換
-│   │       ├── selection.rs      # Selection / SelectionLayout / Fragment
-│   │       ├── backend.rs        # ArrayFile / ArrayDataset トレイト
-│   │       ├── backends/npy.rs   # .npy バックエンド
-│   │       ├── backends/hdf5.rs  # HDF5 バックエンド (hdf5 feature)
-│   │       ├── reduce.rs         # サーバサイド集約
-│   │       ├── quality.rs       # Encoding / Codec / QualitySpec
-│   │       ├── codec/           # 誤差上限付きコーデック (sz / zfp feature)
-│   │       └── error.rs
-│   ├── aex-wire/                 # データプレーンのフレーム定義 (server/client 共用)
-│   │   └── src/
-│   │       ├── frame.rs          # FrameHeader のエンコード/デコード
-│   │       ├── handshake.rs      # HELLO / READY
-│   │       └── scatter.rs        # ScatterBuffer (並列受信用の非重複バッファ分割)
-│   ├── aex-proto/                # tonic-build による生成コード
-│   ├── aex-server/
-│   │   └── src/
-│   │       ├── main.rs
-│   │       ├── control.rs        # tonic サービス実装
-│   │       ├── session.rs        # SessionRegistry / FileRegistry
-│   │       ├── transfer.rs       # TransferRegistry (plan の保持と TTL)
-│   │       └── dataplane.rs      # TCP accept ループと送信スレッド
-│   ├── aex-client/               # Rust クライアント (Python から独立して使える)
-│   │   └── src/
-│   │       ├── client.rs
-│   │       ├── pool.rs           # DataPool
-│   │       ├── fetch.rs          # チャンクスケジューラ
-│   │       └── proxy.rs
-│   └── aex-py/                   # PyO3 バインディング (cdylib: _aex)
-│       └── src/lib.rs
-├── python/
-│   └── aex/
-│       ├── __init__.py
-│       ├── client.py             # Client / FileProxy / GroupProxy
-│       ├── array_proxy.py        # ArrayProxy (__array_function__ 等)
-│       └── py.typed
-├── benchmarks/
-│   ├── create_benchmark_data.py  # v1 から移植
-│   └── run_benchmarks.py         # v1/v2 を同一条件で比較
-└── tests/
-    ├── rust/                     # 統合テスト
-    └── python/                   # v1 の pytest を移植
-```
+| クレート | 役割 |
+|---|---|
+| `aex-core` | 共通型、選択の解決、バックエンド (`.npy` / HDF5 / Zarr)、集約、コーデック |
+| `aex-wire` | データプレーンのフレームとハンドシェイク (サーバとクライアントで共用) |
+| `aex-proto` | `protos/aex.proto` から tonic-build で生成したコード |
+| `aex-server` | gRPC サービス、セッションと転送計画、データプレーンの送信スレッド |
+| `aex-client` | Rust クライアント。Python から独立して使える |
+| `aex-py` | PyO3 バインディング (`aex._aex`)。Python 層は `python/aex/` |
 
 ### 4.1 クレート分割の理由
 
@@ -254,7 +179,6 @@ aex2/
 | `np.sum(arr)` 等 27 関数 | 主要 15 関数はサーバ実行、残りはフォールバック | 結果は互換。性能特性が変わる |
 | 未対応関数の無言フォールバック | 警告つき (ポリシー変更可) | `set_fallback_policy("allow")` で v1 と同一 |
 | ハンドル = UUID 文字列 | `uint64` | 内部表現。ユーザからは見えない |
-| `.h5` / `.nc` / `.zarr` | **未対応** | 非互換。v1 を使う必要がある |
 | `fortran_order` の `.npy` | **未対応** | 非互換 |
 
 ## 付録 B: 用語
