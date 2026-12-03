@@ -167,21 +167,7 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 
 ---
 
-## 付録 A: v1 からの移行対応表
-
-| v1 | v2 | 互換性 |
-|----|----|--------|
-| `aex.client.Client(url)` | `aex.Client(url)` | 互換 (`aex.client.Client` も残す) |
-| `client.open(path)` | 同じ | 互換 |
-| `FileProxy` / `GroupProxy` / `ArrayProxy` | 同じ | 互換 |
-| `for child in f` (プロキシ) | `for name in f` (名前)。プロキシは `f.values()` | **非互換**。`GroupProxy` を `Mapping` にするため |
-| `arr[key]` (int / slice / iterable) | 同じ + Ellipsis / newaxis / mask | 上位互換 |
-| `np.sum(arr)` 等 27 関数 | 主要 15 関数はサーバ実行、残りはフォールバック | 結果は互換。性能特性が変わる |
-| 未対応関数の無言フォールバック | 警告つき (ポリシー変更可) | `set_fallback_policy("allow")` で v1 と同一 |
-| ハンドル = UUID 文字列 | `uint64` | 内部表現。ユーザからは見えない |
-| `fortran_order` の `.npy` | **未対応** | 非互換 |
-
-## 付録 B: 用語
+## 付録: 用語
 
 | 用語 | 定義 |
 |------|------|
