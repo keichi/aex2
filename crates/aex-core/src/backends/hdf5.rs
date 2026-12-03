@@ -190,13 +190,14 @@ fn attr_value(attr: &hdf5::Attribute) -> Option<AttrValue> {
     let elements: u64 = shape.iter().product();
     match datatype.to_descriptor().ok()? {
         // One string per attribute: an array of them has no wire form.
+        // The size is only known once read; the cap still holds, as for Zarr.
         TypeDescriptor::VarLenUnicode if elements == 1 => {
             let mut read = attr.read_raw::<VarLenUnicode>().ok()?;
-            Some(AttrValue::Text(read.pop()?.as_str().to_owned()))
+            capped_text(read.pop()?.as_str())
         }
         TypeDescriptor::VarLenAscii if elements == 1 => {
             let mut read = attr.read_raw::<VarLenAscii>().ok()?;
-            Some(AttrValue::Text(read.pop()?.as_str().to_owned()))
+            capped_text(read.pop()?.as_str())
         }
         // How netCDF-4 writes text, so this is the common case rather than the
         // odd one. The bytes are taken as they are stored: libhdf5 refuses to
@@ -223,6 +224,10 @@ fn attr_value(attr: &hdf5::Attribute) -> Option<AttrValue> {
 ///
 /// No conversion, so the bytes are what storage holds. `dtype_of` has already
 /// refused anything but little-endian numbers, which is what the wire wants.
+fn capped_text(text: &str) -> Option<AttrValue> {
+    (text.len() as u64 <= MAX_ATTR_BYTES).then(|| AttrValue::Text(text.to_owned()))
+}
+
 fn read_raw(attr: &hdf5::Attribute, datatype: &hdf5::Datatype, len: u64) -> Option<Vec<u8>> {
     if len > MAX_ATTR_BYTES {
         return None;
@@ -1450,6 +1455,8 @@ mod tests {
         if let Ok(attr) = ds.new_attr::<u8>().shape([huge]).create("huge") {
             attr.write_raw(&vec![0u8; huge]).unwrap();
         }
+        // A variable-length string lives on the heap, so nothing stops this one.
+        attr(&ds, "long", text(&"x".repeat(huge)));
         drop(h5);
 
         let file = open(&path).unwrap();
