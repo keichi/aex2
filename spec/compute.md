@@ -33,7 +33,7 @@ message ApplyFunctionReply {
 
 v1 は `ApplyFunction` が常に**データセット全体**を読んでから関数を適用していた (`dataset.get_full_array()`)。v2 では `indices` を受け取り、選択に対して集約できるようにする。`np.sum(arr[0:100])` が 100 行だけ読んで済む。
 
-`inline_limit` は [§7.2](server-client.md#72-設定項目) の `inline_limit_bytes` (既定 64 KiB) を共有する。初版で実装する集約関数は結果が小さいものに限るため、`plan` 経路は使われない (フィールドのみ確保)。
+`inline_limit` は [§7.2](server-client.md#72-設定項目) の `inline_limit_bytes` (既定 64 KiB) を共有する。結果がこれを超える集約 (`axis` 付きで出力が大きい場合) は、サーバが `REQUEST` エラーで拒否する。データプレーン経由で返す `plan` 経路は実装しておらず、フィールド 4 は予約のみである。Python クライアントは結果の大きさを先に見積もり、超えるものはローカルで計算する。
 
 **多数の選択への同じ集約 (`ApplyFunctions`)**。1 個のデータセットの N 個の選択に同じ
 関数と引数をかけ、1 往復で N 個の結果を返す。`PrepareSelections` と同じ形で、結果は
@@ -76,11 +76,11 @@ message ApplyFunctionsReply { repeated ApplyFunctionReply results = 1; }
 | インデックス | `argmax`, `argmin` |
 | NaN 対応 | `nansum`, `nanmean`, `nanmax`, `nanmin` |
 
-いずれも `axis` (int / tuple / None) と `keepdims` に対応する。`median` / `sort` / `argsort` / `cumsum` 系は初版では**未実装**とし、クライアントは警告付きでローカルフォールバックする。
+いずれも `axis` (int / tuple / None) と `keepdims` に対応する。`median` / `sort` / `argsort` / `cumsum` 系は初版では**未実装**とし、クライアントはローカルフォールバックする (ダウンロードが閾値を超えるときは警告する、[§9.4](python.md#94-未対応-numpy-関数のフォールバック))。
 
 **numpy とのセマンティクス一致**は差分テスト ([第 10 章](testing.md#10-テスト戦略)) で保証する。特に以下に注意する。
 
 - 空配列に対する `max`/`min` はエラー、`sum` は 0、`all` は True
 - `mean`/`std`/`var` の整数入力は float64 で計算する
 - `argmax`/`argmin` は C 順の平坦化インデックスを返す (axis=None の場合)
-- NaN 系は全要素が NaN のスライスで警告と NaN を返す
+- `nanmax`/`nanmin`/`nanmean` は全要素が NaN のスライスで警告と NaN を返す。`nansum` は 0 を返す
