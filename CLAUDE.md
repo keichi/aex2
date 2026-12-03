@@ -1,14 +1,15 @@
 # AEX2
 
 Array data transfer over wide-area networks. Rust, with a gRPC control plane and
-a raw-TCP data plane. The design lives in `SPEC.md`; milestones are in its §13.
+a raw-TCP data plane. The design starts at `SPEC.md` and continues in `spec/`;
+milestones are in `spec/milestones.md`.
 
 ## Comments
 
 - Write every comment in English, including in tests and in `.toml` / `.yml`.
 - Keep them short. One line where one line will do.
-- Never cite `SPEC.md` section numbers from a comment — they go stale. Say the
-  reason in the comment itself. Prose files such as `README.md` may cite them.
+- Never cite `SPEC.md` or `spec/` section numbers from a comment — they go
+  stale. Say the reason in the comment itself. Prose files such as `README.md` may cite them.
 - Explain why, not what. Skip comments that restate the code.
 
 ## Git
@@ -19,7 +20,7 @@ that builds and passes its tests on its own; do not bundle unrelated work.
 Write in English everything that lands on GitHub: commit messages, PR titles
 and descriptions, and issue and review comments. The language follows the
 destination, not the conversation that produced it — which is also why
-`SPEC.md` and `docs/` stay Japanese however the work was discussed.
+`SPEC.md`, `spec/` and `docs/` stay Japanese however the work was discussed.
 
 ## Checks
 
