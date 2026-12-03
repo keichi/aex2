@@ -26,15 +26,24 @@ pub enum AttrValue {
 pub trait ArrayDataset: Send + Sync {
     fn dtype(&self) -> DType;
     fn shape(&self) -> &[u64];
+    fn ndim(&self) -> usize { self.shape().len() }
 
     /// 選択を解決し、論理バイト列の構造を決定する。
-    fn layout(&self, sel: &Selection, quality: &QualitySpec) -> Result<SelectionLayout>;
+    /// 既定は C 順に平坦化した配列として解決する
+    fn layout(&self, indices: &[Index], quality: &QualitySpec) -> Result<SelectionLayout> {
+        SelectionLayout::resolve(self.shape(), self.dtype(), indices, quality)
+    }
 
-    /// 論理レンジ [offset, offset+len) を dst へ書き出す。dst.len() == len。
+    /// 論理レンジ [offset, offset + dst.len()) を dst へ書き出す。
     /// バックエンドの内部事情 (pread か、デコードが要るか、リモートか) は
     /// 呼び出し側から見えない。
-    fn read_range(&self, layout: &SelectionLayout,
-                  offset: u64, len: u64, dst: &mut [u8]) -> Result<()>;
+    fn read_range(&self, layout: &SelectionLayout, offset: u64, dst: &mut [u8]) -> Result<()>;
+
+    /// [offset, offset+len) の先読みをストレージに頼む (助言のみ)。既定は何もしない
+    fn will_need(&self, _layout: &SelectionLayout, _offset: u64, _len: u64) {}
+
+    /// デコードキャッシュに載る伸長後チャンク 1 個の大きさ。既定は None
+    fn decoded_chunk_bytes(&self) -> Option<u64> { None }
 }
 ```
 
@@ -51,12 +60,18 @@ pub trait ArrayDataset: Send + Sync {
 ## 6.2 `.npy` バックエンド
 
 ```rust
-pub struct NpyFile {
+pub struct NpyDataset {
     file:         File,        // pread で読む。mmap はしない
     data_offset:  u64,         // ヘッダ直後のバイト位置
     file_len:     u64,
+    num_elements: u64,         // shape の積。開封時にオーバーフローなしで計算
+    data_len:     u64,         // 論理バイト列の長さ (要素数 × 要素サイズ)
     dtype:        DType,
     shape:        Vec<u64>,
+}
+
+pub struct NpyFile {
+    dataset: Arc<NpyDataset>,  // 転送計画が要求より長生きするので Arc
 }
 ```
 
@@ -73,7 +88,7 @@ npy ヘッダは「限定的な Python dict リテラル」であり、バージ
 
 **依存コスト**: `byteorder` / `num-bigint` / `py_literal` (pest) の 8 クレートが増える。ただし `npyz` の default features は空であり、`complex` / `half` feature は**データ読み出し (Deserialize) にのみ必要**でヘッダ解析には不要なため、有効化しない。tonic / prost を導入する時点で proc-macro は入るため、実質的な増加は小さい。
 
-**読み出し**: `FileExt::read_at` (pread) を用いる。ファイル位置の共有状態がないため、複数の接続スレッドが同一の `NpyFile` を同時に読んでも安全である (`&self` のみで済む)。
+**読み出し**: `FileExt::read_at` (pread) を用いる。ファイル位置の共有状態がないため、複数の接続スレッドが同一の `NpyDataset` を同時に読んでも安全である (`&self` のみで済む)。
 
 **dtype の対応づけ**: `npyz::TypeStr` から `type_char()` と `num_bytes()` を取り出し、AEX の `DataType` へ写す。
 
@@ -110,23 +125,33 @@ pub enum Index {
 }
 
 pub struct SelectionLayout {
-    pub out_shape:   Vec<u64>,   // 結果の shape
-    pub dtype:       DType,
+    pub out_shape:   Vec<u64>,     // 結果の shape
+    pub dtype:       DType,        // 転送する要素型。キャスト時は src_dtype より狭い
+    pub src_dtype:   DType,        // 配列が保持する要素型
     pub total_bytes: u64,
+    pub quality:     QualitySpec,  // 送信路が要素に施す処理
     pub kind:        LayoutKind,
 }
 
 pub enum LayoutKind {
     /// 選択結果がソース上で 1 個の連続領域 (最速パス)
     Contiguous { src_offset: u64, len: u64 },
-    /// 一定間隔で並ぶ等長ブロック (arr[:, 0:50] など)
-    Strided { src_offset: u64, block_len: u64, stride: u64, count: u64 },
-    /// 任意の断片列 (fancy indexing、多段ストライド)
-    Fragmented { /* 断片を解析的に生成するための記述 */ },
+    /// それ以外すべて。出力順に読む
+    Gathered(Gathered),
+}
+
+pub struct Gathered {
+    base: u64,       // 最初の出力要素のソース要素位置
+    dims: Vec<Dim>,  // 長さ 2 以上の出力次元 (出力順)
+}
+
+enum Dim {
+    Stride { len: u64, step: i64 },  // k * step 要素 (step は負もありうる)
+    List(Vec<u64>),                  // fancy indexing。offsets[k] 要素
 }
 ```
 
-`LayoutKind` を 3 段階に分けるのは、**論理オフセットから断片へのシークを O(1) で行う**ためである。`FETCH{offset}` を受け取ったとき、`Contiguous` と `Strided` なら除算で即座に開始断片が求まる。`Fragmented` でも、選択の構造から解析的に計算できるよう記述を保つ (断片リストを実体化しない)。
+`LayoutKind` を分けるのは、**論理オフセットから断片へのシークを O(1) で行う**ためである。`FETCH{offset}` を受け取ったとき、`Contiguous` なら除算で即座に開始位置が求まる。`Gathered` では出力位置に対応するソース要素が `base` と次元ごとの項の和で表されるので、先頭から辿らずに任意の位置へ到達できる (断片リストを実体化しない)。
 
 これが並列ストリームの前提条件である。もし断片列を先頭から辿るしかないなら、8 本の接続がそれぞれ任意のオフセットを要求するたびに O(n) の走査が必要になり、並列化の利点が消える。
 
@@ -134,7 +159,7 @@ pub enum LayoutKind {
 
 ## 6.4 デコードキャッシュ (圧縮バックエンド向け)
 
-`.npy` には不要だが、将来の Zarr / HDF5 では必須になる仕組みなので、トレイトがこれを許す形になっていることを設計として記録しておく。
+`.npy` には不要だが、HDF5 (フィルタ付きチャンク、[§6.5](hdf5.md#65-hdf5-バックエンド)) と Zarr (全チャンク、[§6.6](zarr.md#66-zarr-バックエンド)) はこの仕組みを使う。
 
 **問題**: 圧縮フォーマットのストレージチャンクは**部分デコードできない**。4 MiB だけ欲しくても、それを含むストレージチャンクを丸ごと伸長する必要がある。クライアントが論理バイト列を自由に分割する以上、複数の接続が同じストレージチャンクの別々の部分を要求することが日常的に起きる。
 
@@ -158,7 +183,7 @@ pub enum LayoutKind {
 **キャッシュサイズの指針**: 同時に走る接続が別々のストレージチャンクを扱う場合、それらを同時に保持できなければスラッシングして伸長が繰り返される。
 
 ```
-decode_cache_bytes >= 同時接続数 × 最大ストレージチャンクサイズ (伸長後)
+decode_cache_bytes >= セッションの許可ストリーム数 × データセットのストレージチャンクサイズ (伸長後)
 ```
 
 この下限を割る設定は警告を出す。
@@ -167,4 +192,4 @@ decode_cache_bytes >= 同時接続数 × 最大ストレージチャンクサイ
 
 **確保はしない。** チャンクは 4 MiB で、glibc が `mmap` を使い始める閾値の上にある。1 個配るたびに確保して解放すると、`mmap` / `munmap` とカーネルによるページのゼロ埋めを払い、接続の数だけアロケータのロックに並ぶ。そこで (a) チャンクは `Arc<Vec<u8>>` で持つ (`Arc<[u8]>` は `Vec` のバッファを引き取れず、変換のたびに丸ごと写すことになる)、(b) 退去したチャンクのバッファは `Arc::into_inner()` で取り戻してプールに置き、次の伸長に貸す。まだ読まれているバッファは `None` が返るので貸し出されない。バックエンドは連鎖の最後のコーデックを貸されたバッファへ書く。**この 2 つでスループットが 32.7 %、1 コアあたりが 23.9 % 上がった** ([docs/benchmark-zarr.md](../docs/benchmark-zarr.md))。これは[第 5.5.1 節](data-plane.md#551-io-方式の選択)の「転送中のアロケーションがゼロ」を圧縮バックエンドでも成り立たせることでもある。
 
-**実装** (`backends/decode_cache.rs`): サーバ全体で 1 個の `DecodeCache` を全ファイルが共有し、キーは (データセット ID, チャンク番号) とする。ロックは単一の `Mutex` だが、保持するのは検索と挿入の間だけで、伸長とバッファへのコピーはロックの外で行う (値は `Arc<Vec<u8>>`、理由は上の「確保はしない」)。当初はシャーディングを想定していたが、シャードごとの容量がチャンクより小さくなると保持できなくなるうえ、ロック保持時間は伸長やコピーに比べて十分短いため採らなかった。同じチャンクを複数の接続が同時に取りこぼすと、それぞれが伸長する (測定で問題になれば伸長中のチャンクを待ち合わせる)。`prepare` の時点で上の下限を割っていれば、サーバは 1 度だけ警告を出す。
+**実装** (`backends/decode_cache.rs`): サーバ全体で 1 個の `DecodeCache` を全ファイルが共有し、キーは (データセット ID, チャンク番号) とする。ロックは単一の `Mutex` だが、保持するのは検索と挿入の間だけで、伸長とバッファへのコピーはロックの外で行う (値は `Arc<Vec<u8>>`、理由は上の「確保はしない」)。当初はシャーディングを想定していたが、シャードごとの容量がチャンクより小さくなると保持できなくなるうえ、ロック保持時間は伸長やコピーに比べて十分短いため採らなかった。同じチャンクを複数の接続が同時に取りこぼすと、それぞれが伸長する (測定で問題になれば伸長中のチャンクを待ち合わせる)。`prepare` の時点で上の下限 (チャンクサイズは `ArrayDataset::decoded_chunk_bytes`) を割っていれば、サーバは 1 度だけ警告を出す。別セッションの同時転送は数えない。
