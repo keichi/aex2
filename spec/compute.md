@@ -76,7 +76,7 @@ message ApplyFunctionsReply { repeated ApplyFunctionReply results = 1; }
 | インデックス | `argmax`, `argmin` |
 | NaN 対応 | `nansum`, `nanmean`, `nanmax`, `nanmin` |
 
-いずれも `axis` (int / tuple / None) と `keepdims` に対応する。`median` / `sort` / `argsort` / `cumsum` 系は初版では**未実装**とし、クライアントはローカルフォールバックする (ダウンロードが閾値を超えるときは警告する、[§9.4](python.md#94-未対応-numpy-関数のフォールバック))。
+いずれも `axis` (int / tuple / None) と `keepdims` に対応する。ただし `argmax` / `argmin` の `axis` は numpy と同じく int / None のみで、tuple は `REQUEST` で拒否する。`median` / `sort` / `argsort` / `cumsum` 系は初版では**未実装**とし、クライアントはローカルフォールバックする (ダウンロードが閾値を超えるときは警告する、[§9.4](python.md#94-未対応-numpy-関数のフォールバック))。
 
 **numpy とのセマンティクス一致**は差分テスト ([第 10 章](testing.md#10-テスト戦略)) で保証する。特に以下に注意する。
 
