@@ -32,6 +32,8 @@ service AexControl {
     // --- サーバサイド計算 ---
     // 集約結果は小さいため unary で inline 返却する。
     rpc ApplyFunction(ApplyFunctionRequest) returns (ApplyFunctionReply);
+    // 1 データセットの多数の選択に同じ集約を 1 往復で適用する (§4.7)。
+    rpc ApplyFunctions(ApplyFunctionsRequest) returns (ApplyFunctionsReply);
 }
 ```
 
@@ -48,7 +50,7 @@ service AexControl {
 
 ```proto
 message ConnectRequest {
-    uint32 protocol_version   = 1;  // データプレーンのフレームバージョン (初版 = 1)
+    uint32 protocol_version   = 1;  // データプレーンのフレームバージョン (現行 = 2)
     uint32 desired_streams    = 2;  // クライアントが張りたいデータ接続数 (0 = サーバ既定)
     string client_name        = 3;  // ログ用
 }
@@ -135,7 +137,7 @@ message Index {
 
 boolean mask はクライアント側で `np.nonzero` により整数インデックスへ展開してから送る。mask 自体を送ると、選択が疎な場合に mask のほうが選択結果より大きくなりうるため。
 
-**インデックス数の上限**: 展開後の `Fancy.indices` は `repeated int64` であり、要素数に比例してリクエストが大きくなる。100 万要素で 8 MB となり、gRPC の既定メッセージ上限 (4 MiB) を超える。サーバは `max_fancy_indices` (既定 262144 = リクエスト約 2 MB) を超える選択を**エラーとして拒否**し、クライアントは同じ上限を持って送信前に検査する (無駄な往復を避けるため)。
+**インデックス数の上限**: 展開後の `Fancy.indices` は `repeated int64` であり、要素数に比例してリクエストが大きくなる。100 万要素で 8 MB となり、gRPC の既定メッセージ上限 (4 MiB) を超える。サーバは展開後のインデックス数が 1 選択の合計で `max_fancy_indices` (既定 262144 = リクエスト約 2 MB) を超える選択を**エラーとして拒否**し、クライアントは同じ上限を持って送信前に検査する (無駄な往復を避けるため)。
 
 エラーメッセージには、選択を分割するか `read_into` で範囲取得に置き換えるよう促す旨を含める。より大きい選択を効率的に送る形式 (mask のビットマップ表現、差分 + varint 符号化、サーバ側での述語評価) は将来課題とする ([§13.1](future.md#131-先送り項目と拡張の枠))。
 
@@ -178,7 +180,7 @@ message TransferPlanList {
 }
 ```
 
-**コントロールプレーンのエラーは gRPC の標準 `Status` をそのまま使う。** `ErrorClass` は 6 クラスとも標準ステータスコードに 1 対 1 で対応するため (下表)、独自のエラーコードを metadata などで重ねて運ぶ必要はない。`ErrorClass` の値そのものが通信に乗るのはデータプレーン (`ERROR` フレームと `READY` の status、[§5.3](data-plane.md#53-フレームヘッダ-32-バイト固定)) だけで、proto には現れない。複数の選択をまとめる RPC (`PrepareSelections`、`ApplyFunctions`) も、1 要素でも失敗すれば呼び出し全体を 1 つの `Status` で失敗させる。
+**コントロールプレーンのエラーは gRPC の標準 `Status` をそのまま使う。** gRPC のステータスコードはどれも `ErrorClass` のちょうど 1 つに対応するため (下表。`REQUEST` だけは 3 つのコードに分かれる)、独自のエラーコードを metadata などで重ねて運ぶ必要はない。`ErrorClass` の値そのものが通信に乗るのはデータプレーン (`ERROR` フレームと `READY` の status、[§5.3](data-plane.md#53-フレームヘッダ-32-バイト固定)) だけで、proto には現れない。複数の選択をまとめる RPC (`PrepareSelections`、`ApplyFunctions`) も、1 要素でも失敗すれば呼び出し全体を 1 つの `Status` で失敗させる。
 
 | 値 | `ErrorClass` | 意味 | gRPC `Code` |
 |---|---|---|---|
@@ -202,13 +204,15 @@ message TransferPlanList {
 
 明示解放 RPC を置かない理由は、それが**正しさに寄与しないため**である。解放をクリティカルパスに入れれば 1 往復ぶんレイテンシが増え ([§4.6.2](#462-小さい選択の-inline-返却))、クリティカルパス外に出せば「少し早く解放できる」だけの最適化になる。上の 3 つで plan 数もメモリも上から縛れており、早期解放の価値はそれに見合わない。
 
-plan エントリ自体は `Arc<dyn ArrayDataset>` と `SelectionLayout` のみで小さく、`max_transfers_per_session` (既定 1024) で個数も縛られている。inline 返却 (次節) により小さい選択は plan を作らないため、対話的な利用で plan が溜まることもない。
+plan エントリ自体は `Arc<dyn ArrayDataset>` と `SelectionLayout` のみで小さく、`max_transfers_per_session` (既定 1024) で個数も縛られている。inline 返却 (次節) により小さい選択は原則として plan を作らないため、対話的な利用で plan が溜まることもない。
 
 **上限を 1024 とする理由**: `gather` は plan を要する選択をこの数ずつ逐次に送るため、上限がそのまま WAN での往復数を決める。当初の 64 では、Nyx の等値曲面で 32³ ブロック 2,012 個を取るのに 32 回に分かれ、往復 +100 ms で 7.5 秒かかった (配列全体 512 MiB は 1.5 秒)。逐次の `gather` では、上限に達して LRU で破棄されるのは取り終えた plan だけなので、上限を上げても明示解放は要らない。代償は fancy index の plan で、展開後のインデックス (最大 `max_fancy_indices` × 8 バイト = 2 MiB) を抱えるため、最悪 1 セッション約 2 GiB になる。
 
 ### 4.6.2 小さい選択の inline 返却
 
-`total_bytes` が `inline_limit_bytes` (既定 64 KiB) 以下のとき、サーバは `TransferPlan.inline_data` にデータ本体を入れて返し、`request_id` と `ticket` は発行しない (ゼロ埋め)。クライアントはデータプレーンを一切使わず、その場で転送を完了させる。
+`total_bytes` が `inline_limit_bytes` (既定 64 KiB) 以下のとき、サーバは `TransferPlan.inline_data` にデータ本体を入れて返し、`request_id` と `ticket` は発行しない (`request_id = 0`、`ticket` は空)。クライアントはデータプレーンを一切使わず、その場で転送を完了させる。
+
+`PrepareSelections` では、1 回の呼び出しの inline データの合計を `grpc_max_message_bytes` の半分 (既定 2 MiB) までとする。応答を gRPC のメッセージ上限に収めるためで、これを使い切った後の選択は `inline_limit_bytes` 以下でも plan を発行してデータプレーンで送る。
 
 これはプレーン分離の構造的なコストを埋めるために必須の経路である。データプレーンを必ず経由する設計では、1 回の小さい選択に
 

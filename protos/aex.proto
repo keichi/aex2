@@ -38,7 +38,7 @@ service AexControl {
 }
 
 message ConnectRequest {
-    uint32 protocol_version = 1;  // Data plane frame version; 1 in this release
+    uint32 protocol_version = 1;  // Data plane frame version; 2 in this release
     uint32 desired_streams  = 2;  // Data connections wanted; 0 = server default
     string client_name      = 3;  // Diagnostics only
 }

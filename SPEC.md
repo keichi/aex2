@@ -30,7 +30,7 @@ v1 は機能面では以下を達成している。
 | 1 | `array.tobytes()` の全データコピー (`server.py:_stream_array`) | 1 GB 転送で 1 GB の追加確保と memcpy | `pread` で読みバッファへ直接読み、バッファを使い回す |
 | 2 | 1 MiB 固定チャンクの Python ループ (同上) | 1 GB で 1024 回の protobuf メッセージ構築 | 4 MiB 既定 + Rust。チャンク数 1/4、ループコストを 2 桁削減 |
 | 3 | 受信側で `bytearray` へ逐次コピー後に `np.frombuffer` (`array_proxy.py`) | 受信側でもう 1 回の全コピー | `ScatterBuffer` で numpy 配列へ直接 `read_exact` |
-| 4 | GIL | 並列ストリーム化してもスケールしない | Rust + `allow_threads`。接続ごとに独立した OS スレッド |
+| 4 | GIL | 並列ストリーム化してもスケールしない | Rust + `detach` (旧 `allow_threads`)。接続ごとに独立した OS スレッド |
 | 5 | HTTP/2 フロー制御ウィンドウ未調整 | 初期ウィンドウ 64 KB。高 BDP 環境で帯域の数 % しか使えない | 生 TCP。フロー制御は TCP のみ。ウィンドウはカーネルの自動調整に任せる |
 | 6 | 1 リクエスト = 1 RTT の完全同期 (`__getitem__`) | 対話的分析で RTT が積算、WAN で致命的 | `gather` / `get_async` / credit ベースのパイプライン |
 | 7 | 単一 TCP コネクション | 単一フローでは高 BDP 環境でリンクを飽和できない | 常設プール N 本の並列ストリーム |
@@ -86,7 +86,7 @@ TCP を使う限り最低 2 回は必須)。読みバッファは使い回すた
 │                          │  PyO3 (GIL 解放)                           │
 │   Rust層 (aex-client)    ▼                                            │
 │     ┌──────────────┐          ┌──────────────────────────────┐        │
-│     │ ControlConn  │          │      DataPool                │        │
+│     │ Client       │          │      DataPool                │        │
 │     │ (tonic/HTTP2)│          │  ┌────┐┌────┐┌────┐┌────┐    │        │
 │     └──────┬───────┘          │  │ S0 ││ S1 ││ S2 ││ S3 │... │        │
 │            │                  │  └──┬─┘└──┬─┘└──┬─┘└──┬─┘    │        │
