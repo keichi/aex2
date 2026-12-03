@@ -10,6 +10,8 @@
 
 **完了条件**: `cargo test` が通り、`.npy` のメタデータを Rust から読める
 
+**完了**。
+
 ## M1: コントロールプレーン
 
 - `protos/aex.proto` の確定と `tonic-build`
@@ -18,6 +20,8 @@
 - Rust クライアントからメタデータを取得できる
 
 **完了条件**: Rust の統合テストでメタデータの往復ができる
+
+**完了**。
 
 ## M2: データプレーン (最小)
 
@@ -28,6 +32,8 @@
 - クライアント: `ScatterBuffer` への `read_exact`
 
 **完了条件**: `arr[:]` が Rust クライアントで正しく取得できる
+
+**完了** ([docs/benchmark-m2-local.md](../docs/benchmark-m2-local.md))。
 
 ## M3: Python バインディング
 
@@ -43,15 +49,19 @@
 
 **この時点で v1 との性能比較が初めて可能になる**。ここで一度測定し、以降の最適化の効果を追跡できるようにする。
 
+**完了** ([docs/benchmark-m3-v1-v2.md](../docs/benchmark-m3-v1-v2.md))。
+
 ## M4: 並列化と I/O 最適化
 
 - `DataPool`: 複数接続、ワークスティーリング、credit ベースのパイプライン
-- サーバ: 読みスレッドと送りスレッドの分離 (ダブルバッファリング)
-- `SelectionLayout`: `Strided` と `Fragmented`、O(1) シーク
+- サーバ: 読みスレッドと送りスレッドの分離 (ダブルバッファリング)。後に測って削除し、`posix_fadvise` の先読みに置き換えた ([§5.5.3](data-plane.md#553-読みの先読み))
+- `SelectionLayout`: 連続でない選択に O(1) シーク。`Strided` と `Fragmented` は作らず、`Gathered` 1 つで両方を受け持つ
 - TCP チューニング項目の設定化
 - 障害注入テスト (接続断からの再送)
 
 **完了条件**: 接続数 1〜16 で結果が一致し、スループットが接続数に対してスケールする
+
+**完了** ([docs/benchmark-m4.md](../docs/benchmark-m4.md))。
 
 ## M5: 性能用 API とサーバサイド計算
 
@@ -62,6 +72,8 @@
 
 **完了条件**: 集約関数が numpy と一致し、`gather` で RTT が削減されることを確認できる
 
+**完了**。
+
 ## M6: 評価
 
 - ベンチマークのパラメータ掃引と結果整理
@@ -71,7 +83,8 @@
 **完了条件**: v1 と v2 の比較データが揃い、既定値が実測に基づいて設定されている
 
 **完了** ([docs/benchmark-m6.md](../docs/benchmark-m6.md))。既定値を `streams` 8、`credit` 16、
-`read_buffers` 1 に変えた。
+`read_buffers` 1 に変えた。読みスレッドはその後削除したので、`read_buffers` の設定ももう無い
+([docs/benchmark-fadvise.md](../docs/benchmark-fadvise.md))。
 
 ## M7 適応品質 (誤差上限)
 

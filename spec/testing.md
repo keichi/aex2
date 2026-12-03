@@ -9,14 +9,14 @@
 | 単体 | `aex-core` の dtype / 選択正規化 / 断片計算 / 集約 | tokio 非依存で高速に回す |
 | 単体 | `aex-wire` のフレーム encode/decode | ラウンドトリップ性質テスト |
 | 統合 | サーバとクライアントを同一プロセスで起動し転送 | `tests/rust/` |
-| 性質テスト | ランダムな shape / 選択 / チャンク分割 | `proptest` |
+| 性質テスト | 任意のフレームヘッダ、任意の shape と範囲に対する圧縮ブロックの記述 | `proptest` (`aex-wire` の `frame.rs`、`aex-core` の `codec/mod.rs`)。選択の解決には無く、numpy を正解にした差分テスト ([§10.3](#103-差分テスト-最重要)) が受け持つ |
 | 障害注入 | 転送中の接続切断、ERROR フレーム、plan 期限切れ | 再送ロジックの検証 |
 
 **フレームの性質テスト**が特に重要である。ワイヤフォーマットの不整合は、サーバとクライアントで定義を共有していても、エンコード/デコードの実装で入り込む。任意のヘッダ値に対する `decode(encode(h)) == h` を検証する。
 
 ### 10.2 Python
 
-v1 の `tests/` を移植する。`test_backend_*.py` のうち npy 以外は将来のバックエンド実装時に復活させる。
+v1 の `tests/` を移植した。テストは `tests/python/` にあり、バックエンドごとのものは `test_hdf5.py` と `test_zarr.py` である。サーバはフィクスチャが自分でビルドして起動する。
 
 ### 10.3 差分テスト (最重要)
 
@@ -39,24 +39,28 @@ def test_selection_matches_numpy(key, npy_path, aex_array):
 
 集約関数についても同様に、`axis` / `keepdims` / `ddof` の組み合わせを掃引して numpy と照合する。
 
-**非可逆の転送だけは一致では検証できない。** `ERROR_BOUND` では「全要素が要求した誤差上限以内」が検証すべき性質であり、一致ではない。Python の wheel はコーデックを無効のままビルドするので `at(abs_error=...)` は EXACT に落ち、ここの一致テストは影響を受けない。誤差上限そのものは Rust の統合テスト (`tests/rust/quality.rs`、`required-features = ["sz"]`) が、**そのビルドが持つコーデックそれぞれについて**、接続数・チャンク境界・gathered な選択のぶんだけ検証する。
+**非可逆の転送だけは一致では検証できない。** `ERROR_BOUND` では「全要素が要求した誤差上限以内」が検証すべき性質であり、一致ではない。Python の wheel はコーデックを無効のままビルドするので `at(abs_error=...)` は EXACT に落ち、ここの一致テストは影響を受けない。誤差上限そのものは Rust の統合テスト (`tests/rust/quality.rs`。`required-features` は無く、feature 無しでもビルドされる) が、**そのビルドが持つコーデックそれぞれについて**、接続数・チャンク境界・gathered な選択のぶんだけ検証する。
 
-さらに **v1 と v2 の出力一致テスト**を用意する。同じ `.npy` に対して v1 クライアントと v2 クライアントで同じ選択を行い、バイト単位で一致することを確認する。v1 を参照実装として使えるのは移行期の大きな利点である。
+v1 と v2 の出力一致テストは用意していない。正解には numpy を使い、v1 との比較はスループットだけで行う (`benchmarks/run_benchmarks.py --v1`)。
 
 ### 10.4 並列性のテスト
 
 ゼロコピー受信は `unsafe` を含むため、以下を必ず検証する。
 
 - **チャンク割り当てが重複を作らないこと**: 全チャンクの和がバッファ全体を過不足なく覆うことを assert
-- **Miri / AddressSanitizer** で `ScatterBuffer` の単体テストを実行する
+- **Miri / AddressSanitizer** で `ScatterBuffer` の単体テストを実行する (**未実施**。CI にも入れていない)
 - **接続数を 1〜16 で掃引**し、すべて同じ結果になることを確認する (並列化のバグは低確率でしか出ないため、繰り返し回数を多めに取る)
 
 ### 10.5 CI
 
-- `cargo test` / `cargo clippy -- -D warnings` / `cargo fmt --check`
-- `maturin build` → `pytest tests/python/`
-- `mypy python/aex/` / `ruff check`
-- Linux と macOS の両方で実行する (OS 固有パスの回帰を防ぐ)
+`.github/workflows/ci.yml` に 3 つのジョブがある。
+
+- **rust**: `cargo fmt --check` / `cargo clippy --all-targets --all-features -- -D warnings` / 既定 feature での `cargo check --all-targets` / `cargo test --all-features` を debug と release の両方で (`aex-py` は除く)
+- **python**: `pip install -e ".[dev]"` (maturin でビルド) → `ruff check` と `ruff format --check` → `mypy` → `pytest`。Python 3.11 と 3.13
+- **wheels**: `maturin-action` で abi3 wheel をビルドする (Linux は manylinux コンテナ)
+- rust と python は Linux (ubuntu-26.04) と macOS の両方で実行する (OS 固有パスの回帰を防ぐ)
+
+Miri / ASan のジョブは無い。API ドキュメントは別の `docs.yml` がビルドする。
 
 ---
 
@@ -79,16 +83,19 @@ def test_selection_matches_numpy(key, npy_path, aex_array):
 | WAN (小さい選択の単発) | 1 RTT | 1 RTT (inline 返却) | [§4.6.2](control-plane.md#462-小さい選択の-inline-返却)。プレーン分離のコストを相殺 |
 | WAN (小さい選択の連発) | RTT × N | `gather` で RTT × 1 | `PrepareSelections` |
 
+**測定結果**: 同一ホストの Mac では v1 が 2,354〜2,467 MiB/s で、上の見積もりより速かった。v2 はその 4.0〜4.8 倍 ([benchmark-m3-v1-v2.md](../docs/benchmark-m3-v1-v2.md))。mdx2 の VM 間では v1 が 456 MiB/s に留まり、v2 は 23.3 倍 ([benchmark-m6.md](../docs/benchmark-m6.md))。v1 はリンクを飽和できていない。
+
 **10 GbE では v1 でもほぼリンクを飽和できるため、スループットでは差が見えにくい**。v2 の価値が明確に出るのは (a) localhost / 高速リンクでの CPU 律速の解消、(b) WAN での対話的アクセスの RTT 隠蔽、の 2 つである。学内 LAN クラスタが 10 GbE の場合は、CPU 効率 (同じ帯域をより少ないコアで達成できるか) を主指標として測る。
 
 ### 11.2 測定環境
 
 | 環境 | 用途 | 備考 |
 |------|------|------|
-| 手元の Mac (localhost) | 日常の回帰測定、CPU 律速の上限確認 | loopback。ネットワークの影響を排除した実装効率の指標 |
-| 学内 / 研究室 LAN クラスタ | リンク飽和の確認、CPU 効率の比較 | 10 GbE 想定 |
+| 手元の Mac (localhost) | 日常の回帰測定、CPU 律速の上限確認 | loopback。ネットワークの影響を排除した実装効率の指標 ([benchmark-m2-local.md](../docs/benchmark-m2-local.md#測定環境)) |
+| Linux 機 (localhost) | Linux での送信経路の確認 | loopback ([benchmark-linux.md](../docs/benchmark-linux.md)) |
+| mdx2 の VM 2 台 | 実ネットワークでの転送、パラメータ掃引、v1 との比較 | 16 vCPU、RTT 約 0.7 ms ([benchmark-mdx2.md](../docs/benchmark-mdx2.md#測定環境))。手順は [eval-mdx2.md](../docs/eval-mdx2.md) |
 
-WAN については実拠点間の確保が難しいため、必要になった時点で Linux の `tc`/`netem` による擬似 WAN (RTT・帯域・パケットロスの人工的付与) を検討する。再現性が高く、論文の評価に使いやすい。
+WAN は実拠点間の確保が難しいため、mdx2 の VM 間に Linux の `tc`/`netem` で遅延と帯域制限を足して模す (`benchmarks/mdx2/netem.sh`、[benchmark-delay.md](../docs/benchmark-delay.md))。再現性が高く、論文の評価に使いやすい。
 
 ### 11.3 測定項目
 
@@ -127,14 +134,9 @@ WAN については実拠点間の確保が難しいため、必要になった�
 
 ### 11.4 実装
 
-v1 の `benchmarks/run_benchmarks.py` を拡張し、**v1 と v2 を同一スクリプトから同一データに対して実行**する。Python API を維持したことで、クライアントの切り替えだけで比較できる。
+- `benchmarks/run_benchmarks.py`: v1 と v2 を**同一スクリプト・同一データ**で比べる。配列全体の取得だけを測る。既定は v2 で、`--v1 PATH` で v1 のチェックアウトを測る。v2 の設定値は環境変数 (`AEX_STREAMS` など) で与え、結果と一緒に表示する
+- `benchmarks/rust/` (`aex-bench`): `aexbench` (転送)、`latbench` (小さい取得の往復)、`selbench` (選択の走査)、`preadbench` / `memcpybench` (上限の基準) などの Rust バイナリ。Python 層を挟まずに測る
+- `benchmarks/mdx2/*.sh`: mdx2 の VM で回す掃引 (`param-sweep.sh`、`sz-sweep.sh`、`zfp-sweep.sh` など)。`benchmarks/run-local.sh` は Mac の localhost 用
+- `usecases/`: 実データ (OISST、SDRBench) を使った評価
 
-```python
-for impl in ["aex_v1", "aex_v2"]:
-    client = make_client(impl, url)
-    for size, pattern, streams, chunk in sweep:
-        result = measure(client, size, pattern, streams, chunk)
-        results.append(result)
-```
-
-結果は CSV で出力し、プロット用スクリプトを別途用意する。**測定条件 (ホスト名、カーネルバージョン、NIC、CPU、実行時刻、設定値) を必ず記録する**。
+**測定条件 (ホスト名、カーネルバージョン、NIC、CPU、実行時刻、設定値) を必ず記録する**。
