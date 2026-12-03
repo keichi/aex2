@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use aex_core::{codec, ErrorClass, SelectionLayout};
+use aex_core::{codec, Codec, ErrorClass, SelectionLayout};
 use aex_wire::{
     write_frame, ErrorPayload, FrameHeader, FrameType, Hello, Ready, Ticket, HEADER_LEN, HELLO_LEN,
     PROTOCOL_VERSION, TICKET_LEN,
@@ -475,11 +475,11 @@ fn handle_fetch(
     // An encoded transfer is cut into blocks of whole elements, so a fetch that
     // does not name whole elements cannot be answered at all.
     let itemsize = entry.layout().dtype.itemsize();
-    if entry.layout().quality.eps().is_some()
+    if entry.layout().quality.codec() != Codec::Raw
         && (header.offset % itemsize != 0 || header.logical_len % itemsize != 0)
     {
         let e = ServerError::BadRequest(format!(
-            "an error-bounded transfer is fetched in whole {} elements, and [{}, {}) is not",
+            "an encoded transfer is fetched in whole {} elements, and [{}, {}) is not",
             entry.layout().dtype,
             header.offset,
             header.offset.saturating_add(header.logical_len)

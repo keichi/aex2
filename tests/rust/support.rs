@@ -182,13 +182,24 @@ impl RawSession {
         name: &str,
         quality: Option<aex_proto::QualitySpec>,
     ) -> aex_proto::TransferPlan {
+        self.prepare_coded(handle, name, quality, aex_core::Codec::Raw)
+    }
+
+    /// [`Self::prepare`], naming a codec as well.
+    pub fn prepare_coded(
+        &mut self,
+        handle: u64,
+        name: &str,
+        quality: Option<aex_proto::QualitySpec>,
+        codec: aex_core::Codec,
+    ) -> aex_proto::TransferPlan {
         let request = aex_proto::PrepareSelectionRequest {
             session_id: self.id.clone(),
             handle,
             name: name.to_string(),
             indices: Vec::new(),
             requested_quality: quality,
-            requested_codec: 0,
+            requested_codec: codec.as_u32(),
         };
         self.runtime
             .block_on(self.control.prepare_selection(request))

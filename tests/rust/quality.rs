@@ -4,17 +4,11 @@
 //! back within the bound the client asked for, and the plan says truthfully
 //! what the server did — including when the answer is that it did nothing.
 
-// Only the hand-rolled FETCH below speaks to a socket, and it is not built
-// without a codec to encode a block with.
-#[cfg(any(feature = "sz", feature = "zfp"))]
 use std::io::{Read, Write};
-#[cfg(any(feature = "sz", feature = "zfp"))]
 use std::net::TcpStream;
-#[cfg(any(feature = "sz", feature = "zfp"))]
 use std::time::Duration;
 
 use aex_client::{ClientConfig, Index, Selection, TransferResult};
-#[cfg(any(feature = "sz", feature = "zfp"))]
 use aex_core::ErrorClass;
 use aex_core::{Codec, Encoding, QualitySpec};
 
@@ -285,27 +279,20 @@ fn asking_for_a_codec_is_what_decides_which_one_runs() {
     }
 }
 
-#[test]
-// Needs a server that really applies the bound; with neither codec the plan
-// comes back EXACT and there is no encoded block to split.
-#[cfg(any(feature = "sz", feature = "zfp"))]
-fn a_fetch_that_splits_an_element_is_refused() {
+/// Send a FETCH that splits an element, under `quality`, and expect REQUEST.
+fn expect_split_fetch_refused(
+    quality: aex_proto::QualitySpec,
+    codec: Codec,
+    applied: aex_proto::Encoding,
+) {
     let server = TestServer::start();
     server.write_npy("misaligned.npy", &[2048, 512]);
     let mut session = server.raw_session(1);
     let handle = session.open("misaligned.npy");
-    let plan = session.prepare(
-        handle,
-        "array",
-        Some(aex_proto::QualitySpec {
-            encoding: aex_proto::Encoding::ErrorBound as i32,
-            abs_error_bound: Some(1e-2),
-            ..Default::default()
-        }),
-    );
+    let plan = session.prepare_coded(handle, "array", Some(quality), codec);
     assert_eq!(
         plan.applied_quality.as_ref().map(|q| q.encoding),
-        Some(aex_proto::Encoding::ErrorBound as i32)
+        Some(applied as i32)
     );
 
     let mut stream = TcpStream::connect(server.data_addr).expect("connect to the data plane");
@@ -333,6 +320,36 @@ fn a_fetch_that_splits_an_element_is_refused() {
     stream.read_exact(&mut payload).expect("payload");
     let error = aex_wire::ErrorPayload::decode(&payload).expect("decode");
     assert_eq!(error.class, ErrorClass::Request, "{}", error.message);
+}
+
+#[test]
+// Needs a server that really applies the bound; with neither codec the plan
+// comes back EXACT and there is no encoded block to split.
+#[cfg(any(feature = "sz", feature = "zfp"))]
+fn a_fetch_that_splits_an_element_is_refused() {
+    expect_split_fetch_refused(
+        aex_proto::QualitySpec {
+            encoding: aex_proto::Encoding::ErrorBound as i32,
+            abs_error_bound: Some(1e-2),
+            ..Default::default()
+        },
+        Codec::Raw,
+        aex_proto::Encoding::ErrorBound,
+    );
+}
+
+#[test]
+fn a_gzip_fetch_that_splits_an_element_is_refused() {
+    // Lossless blocks are cut at elements too, so this is the same refusal,
+    // not a dropped connection.
+    expect_split_fetch_refused(
+        aex_proto::QualitySpec {
+            encoding: aex_proto::Encoding::Exact as i32,
+            ..Default::default()
+        },
+        Codec::Gzip,
+        aex_proto::Encoding::Exact,
+    );
 }
 
 #[test]
