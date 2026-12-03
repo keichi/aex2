@@ -59,7 +59,7 @@ f["g1"].attrs      # グループの属性
 arr.attrs          # 変数の属性。units は str、_FillValue は変数と同じ dtype の numpy スカラ
 ```
 
-`.attrs` は `f[...]` や `for child in f` が作ったプロキシには既に載っているので往復ゼロで、`client.open()` が返す `FileProxy` だけが初回に 1 往復する。
+`.attrs` は `f[...]` や `f.values()` / `f.items()` が作ったプロキシには既に載っているので往復ゼロで、`client.open()` が返す `FileProxy` だけが初回に 1 往復する。
 
 ## 9.3 追加 API (性能用)
 
@@ -90,7 +90,8 @@ data = view[0:1000]
 # 5. 転送統計 (ベンチマーク・チューニング用)
 client.stats()
 # {'bytes': 1073741824, 'wire_bytes': 1073741824, 'elapsed': 0.83,
-#  'throughput_mibps': 1233.4, 'streams': 8, 'chunks': 256, 'retries': 0, 'rtt_ms': 0.08}
+#  'throughput_mibps': 1233.4, 'streams': 8, 'chunks': 256, 'retries': 0, 'rtt_ms': 0.08,
+#  'cache': {'hits': 0, 'misses': 0, ...}}   # §9.7
 ```
 
 `bytes` は届けた配列の大きさ、`wire_bytes` はデータプレーンを実際に流れたペイロードで、
@@ -165,12 +166,19 @@ aex.set_fallback_threshold(64 * 1024 * 1024)   # 既定 64 MiB
 ```python
 def _fetch(self, wire_key, quality):
     # wire_key は _to_wire(key, self.shape) の結果 (Python 層)
+    found = self._lookup(wire_key, quality)                         # §9.7 のキャッシュ
+    if found.hit is not None and found.applied is not None:
+        return found.hit, found.applied
     plan = self._native.prepare(self.handle, self.name, wire_key, quality)  # 1 往復。GIL 解放
     out = np.empty(plan.shape, dtype=plan.dtype)                    # サーバの答えで確保
     self._native.fill(plan, self.handle, self.name, wire_key, out)  # GIL 解放
     out.flags.writeable = False
-    return out
+    applied = plan.applied_quality
+    self._client._cache.store(self.handle, self.name, quality, found.axes, out, applied)
+    return out, applied
 ```
+
+結果と一緒にサーバが実際に適用した品質を返すのは、`at(...)` のビューが `applied_quality` を更新するため。
 
 `None` (newaxis) と単一インデックスもそのままサーバへ渡り、`resolve` が軸の挿入と脱落を済ませた shape を返すので、受信後の `reshape` は要らない。
 

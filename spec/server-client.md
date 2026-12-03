@@ -81,7 +81,7 @@ read_buffer_bytes   = 524288    # 接続ごとの読みバッファ = 1 つの D
 max_fetch_bytes     = 16777216  # 1 回の FETCH で受け付ける上限
 inline_limit_bytes  = 65536     # これ以下の選択は TransferPlan に inline 返却 (§4.6.2)。
                                 # ApplyFunction の inline 上限も兼ねる
-decode_cache_bytes  = 1073741824  # 伸長済みチャンクの LRU (第 6.4 節)。HDF5 の圧縮データセットが使う
+decode_cache_bytes  = 1073741824  # 伸長済みチャンクの LRU (第 6.4 節)。HDF5 と Zarr の圧縮データセットが使う
 
 [server.tcp]
 sndbuf     = 0                  # 0 = OS 既定
@@ -211,10 +211,13 @@ fill(plan, dst):
   5. chunk_bytes を決める (第 5.4 節): 設定値があればそれを、なければ
      ConnectReply.default_chunk_bytes を接続数に足りるよう分割したものを使い、
      どちらも max_fetch_bytes で頭打ちにする。credit は関与しない。
+     チャンクは要素の境界で切る (chunk_bytes を itemsize の倍数へ切り下げ、最低 1 要素)。
      チャンクタスクを生成して queue へ
   6. 接続ごとにスレッドを立てる (fetch の間だけ):
        while let Some(task) = queue.pop() {
-           投入済みで未着のバイト数が credit × chunk_bytes に達するまで FETCH を投入
+           投入済みで未着のバイト数が窓に達するまで FETCH を投入。
+           窓 = min(credit × chunk_bytes, ceil(未完了バイト数 / 稼働中の接続数))。
+           小さい転送も全接続に散らすため (サーバが圧縮するとき接続 1 本がコア 1 つ)
            (ペイロードに plan.ticket を付す。投入時に scatter.claim(off, len) で領域を取る)
            DATA ヘッダを読み、取った領域へ read_exact
            完了を記録
