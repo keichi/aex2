@@ -17,10 +17,12 @@ pub fn indices_to_proto(indices: &[Index]) -> Vec<crate::Index> {
 
 /// Convert a selection off the wire, refusing one bigger than `max_fancy`.
 pub fn indices_from_proto(indices: &[crate::Index], max_fancy: u64) -> Result<Vec<Index>> {
-    indices
+    let indices = indices
         .iter()
-        .map(|index| index_from_proto(index, max_fancy))
-        .collect()
+        .map(index_from_proto)
+        .collect::<Result<Vec<_>>>()?;
+    check_fancy_limit(&indices, max_fancy)?;
+    Ok(indices)
 }
 
 pub fn index_to_proto(index: &Index) -> crate::Index {
@@ -42,7 +44,7 @@ pub fn index_to_proto(index: &Index) -> crate::Index {
     crate::Index { kind: Some(kind) }
 }
 
-pub fn index_from_proto(index: &crate::Index, max_fancy: u64) -> Result<Index> {
+pub fn index_from_proto(index: &crate::Index) -> Result<Index> {
     let kind = index.kind.as_ref().ok_or_else(|| {
         AexError::BadSelection("an index of no kind at all is not a selection".to_string())
     })?;
@@ -54,10 +56,7 @@ pub fn index_from_proto(index: &crate::Index, max_fancy: u64) -> Result<Index> {
             stop: slice.stop,
             step: slice.step,
         },
-        index::Kind::Fancy(fancy) => {
-            check_fancy_len(fancy.indices.len(), max_fancy)?;
-            Index::Fancy(fancy.indices.clone())
-        }
+        index::Kind::Fancy(fancy) => Index::Fancy(fancy.indices.clone()),
         // The bool is only how a oneof carries a field with nothing in it; what
         // it means is that this arm was chosen.
         index::Kind::Ellipsis(_) => Index::Ellipsis,
@@ -66,22 +65,20 @@ pub fn index_from_proto(index: &crate::Index, max_fancy: u64) -> Result<Index> {
     Ok(converted)
 }
 
-/// Refuse a selection too large to travel, before it is sent.
-pub fn check_fancy_limit(indices: &[Index], max_fancy: u64) -> Result<()> {
-    for index in indices {
-        if let Index::Fancy(list) = index {
-            check_fancy_len(list.len(), max_fancy)?;
-        }
-    }
-    Ok(())
-}
-
 /// Refuse a fancy selection too large to travel.
 ///
 /// The indices are `repeated int64`, so a million of them is eight megabytes
 /// and over the gRPC message limit. Refusing is the honest answer until there
-/// is a compact way to say the same thing.
-fn check_fancy_len(len: usize, max_fancy: u64) -> Result<()> {
+/// is a compact way to say the same thing. The count is over the whole
+/// selection: one plan holds every axis's list, so that is what the limit bounds.
+pub fn check_fancy_limit(indices: &[Index], max_fancy: u64) -> Result<()> {
+    let len: usize = indices
+        .iter()
+        .map(|index| match index {
+            Index::Fancy(list) => list.len(),
+            _ => 0,
+        })
+        .sum();
     if len as u64 > max_fancy {
         return Err(AexError::BadSelection(format!(
             "a fancy selection of {len} indices is over this server's limit of {max_fancy}; \
@@ -173,13 +170,13 @@ mod tests {
             step: None,
         };
         assert_ne!(index_to_proto(&open), index_to_proto(&closed));
-        assert_eq!(index_from_proto(&index_to_proto(&open), ANY).unwrap(), open);
+        assert_eq!(index_from_proto(&index_to_proto(&open)).unwrap(), open);
     }
 
     #[test]
     fn an_index_of_no_kind_is_refused() {
         // An older or broken client, or a field this build does not know.
-        let err = index_from_proto(&crate::Index { kind: None }, ANY).unwrap_err();
+        let err = index_from_proto(&crate::Index { kind: None }).unwrap_err();
         assert!(matches!(err, AexError::BadSelection(_)), "{err}");
     }
 
@@ -200,6 +197,17 @@ mod tests {
         let indices = [Index::Ellipsis, Index::Fancy((0..100).collect())];
         check_fancy_limit(&indices, 100).expect("at the limit");
         assert!(check_fancy_limit(&indices, 99).is_err());
+    }
+
+    #[test]
+    fn the_fancy_limit_counts_every_axis_together() {
+        // Two lists of 60 are 120 indices in one plan, however they are split.
+        let wire = indices_to_proto(&[
+            Index::Fancy((0..60).collect()),
+            Index::Fancy((0..60).collect()),
+        ]);
+        indices_from_proto(&wire, 120).expect("exactly at the limit");
+        assert!(indices_from_proto(&wire, 100).is_err());
     }
 
     #[test]
