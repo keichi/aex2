@@ -135,7 +135,7 @@ Client                                              Server
 2. チャンク数が接続数を下回るなら、全接続を使えるまで下げる:
      if ceil(total_bytes / chunk_bytes) < streams:
          chunk_bytes = max(MIN_CHUNK_BYTES, ceil(total_bytes / streams))
-3. credit = clamp(ceil(BDP / chunk_bytes), 2, 32)     ← 6.4 の credit 式
+3. credit = clamp(ceil(BDP / chunk_bytes), 2, 32)     ← §5.4 の credit 式
 4. chunks = ceil(total_bytes / chunk_bytes) 個に均等分割 (末尾のみ端数)
 ```
 
@@ -234,7 +234,7 @@ FETCH{offset, logical_len} を受け取る
 
 通常ファイルの読み出しは、Linux / macOS のいずれにも**真の非同期手段が存在しない**。`O_NONBLOCK` は通常ファイルの read に効かず、epoll / kqueue も常に ready を返す。`tokio::fs` が内部で `spawn_blocking` しているのはこのためである。したがって tokio を採用しても、ファイル読み出しは結局ブロッキングスレッドプールへ逃がすことになり、スレッドは減らない。
 
-tokio の本来の利点は「読みと送りを重ねられる」ことだが、それは 6.5.3 の先読みで同等に達成できる。想定規模が「少数クライアント」であり、スレッド数は `クライアント数 × streams` (数十本程度) に収まるため、**接続ごとに専用 OS スレッド + 同期 I/O** が最も単純で、性能上の損もない。コントロールプレーンのみ tokio で動かす。
+tokio の本来の利点は「読みと送りを重ねられる」ことだが、それは §5.5.3 の先読みで同等に達成できる。想定規模が「少数クライアント」であり、スレッド数は `クライアント数 × streams` (数十本程度) に収まるため、**接続ごとに専用 OS スレッド + 同期 I/O** が最も単純で、性能上の損もない。コントロールプレーンのみ tokio で動かす。
 
 将来 `io_uring` を採用すれば `pread` / `send` の双方が真に非同期となる。Linux 専用のため初版では採らないが、**フレームプロトコルを変えずに差し替えられる**。
 
