@@ -377,6 +377,24 @@ fn gzip_delivers_the_exact_bytes_over_a_smaller_wire() {
 }
 
 #[test]
+fn an_encoded_transfer_split_off_an_element_boundary_still_arrives() {
+    // 600 001 float32s over 8 streams is 300 001 bytes a chunk, which splits an
+    // element. An encoded transfer can only be fetched in whole elements.
+    let server = TestServer::start();
+    let shape = [600_001];
+    let quality = QualitySpec {
+        codec: Some(Codec::Gzip),
+        ..QualitySpec::exact()
+    };
+    let config = ClientConfig {
+        streams: 8,
+        ..ClientConfig::default()
+    };
+    let (_, values, _) = read_with(&server, "odd.npy", &shape, &[], &quality, config);
+    assert_eq!(values, expected(shape[0]));
+}
+
+#[test]
 fn an_error_bounded_codec_asked_for_on_an_exact_transfer_is_not_used() {
     // SZ cannot carry an exact transfer, and swapping in GZIP for it would be
     // answering a question nobody asked. RAW is the honest answer.

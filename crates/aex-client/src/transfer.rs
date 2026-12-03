@@ -115,7 +115,10 @@ impl Plan {
     /// its position in the output buffer, so a chunk can be received on any
     /// connection and still land in the right place.
     pub(crate) fn chunks(&self, chunk_bytes: u64) -> impl Iterator<Item = (u64, u64)> + '_ {
-        let chunk_bytes = chunk_bytes.max(1);
+        // An encoded transfer is only fetched in whole elements, and cutting
+        // there costs a raw one nothing.
+        let itemsize = self.dtype.itemsize().max(1);
+        let chunk_bytes = (chunk_bytes / itemsize).max(1) * itemsize;
         (0..self.total_bytes)
             .step_by(chunk_bytes as usize)
             .map(move |offset| (offset, chunk_bytes.min(self.total_bytes - offset)))
@@ -353,6 +356,8 @@ mod tests {
                 )
                 .unwrap();
                 let chunks: Vec<_> = plan.chunks(chunk_bytes).collect();
+                // Float32: a chunk is whole elements, at least one.
+                let chunk_bytes = (chunk_bytes / 4).max(1) * 4;
 
                 let mut next = 0;
                 for (offset, len) in &chunks {
@@ -361,6 +366,7 @@ mod tests {
                     next += len;
                 }
                 assert_eq!(next, plan.total_bytes, "{total} bytes in {chunk_bytes}");
+                assert!(chunks.iter().all(|(offset, _)| offset % 4 == 0));
                 // Only the last chunk may be short.
                 if chunks.len() > 1 {
                     assert!(chunks[..chunks.len() - 1]
